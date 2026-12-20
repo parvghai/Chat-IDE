@@ -86,7 +86,7 @@ class Codex:
                                      creationflags=HIDDEN, cwd=self.tmp.name, env=env, encoding="utf-8")
         threading.Thread(target=self.read, daemon=True).start()
         try:
-            self.call("initialize", {"clientInfo": {"name": "chat_ide", "version": "0.2.0"}})
+            self.call("initialize", {"clientInfo": {"name": "chat_ide", "version": "0.3.0"}})
             self.send({"method": "initialized"})
             return self
         except Exception:

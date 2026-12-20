@@ -1,6 +1,6 @@
 # Chat-IDE
 
-Chat-IDE is a Windows Python editor with local AI, optional ChatGPT review through Codex, and a multi-file repair loop. You can run Python without connecting any model. The first release is a preview.
+Chat-IDE is a Windows Python editor with local AI, optional ChatGPT review through Codex, and a multi-file repair loop. Version 0.3.0 adds inline suggestions and opt-in Python autocorrect. You can run Python without connecting any model.
 
 ## Install on Windows
 
@@ -31,6 +31,14 @@ Choose ChatGPT login with your own eligible account. Enable **Include ChatGPT** 
 - Ctrl+Shift+O opens a project folder. Ctrl+Shift+E toggles Explorer. Ctrl+L toggles AutoPilot and Ctrl+U toggles usage.
 - Each terminal command runs in a fresh Windows PowerShell process. Run and tests use the IDE's virtual environment. Commands and Python files execute with your Windows permissions. Run only trusted code.
 
+## Codex suggestions and autocorrect
+
+Enable **Include ChatGPT** and wait for an eligible Codex model. These controls always use ChatGPT, even if an Ollama model is selected for chat. Choose a Codex model in the picker to override the default eligible model. The default **Codex · Manual** mode makes no automatic requests.
+
+- Use **Ctrl+Space** at the end of a Python line to see a suggested continuation, or **Ctrl+.** to check the current line for mistakes. **Tab** accepts and **Esc** dismisses. Editing or moving the cursor discards a pending suggestion.
+- Select **Auto suggest** in the top bar to request completions after a typing pause. **Autocorrect** checks the current line when Python reports a syntax error there. Only insertion or deletion of one punctuation mark that makes the file compile can apply automatically. Other changes need confirmation. Use **Ctrl+Z** to undo.
+- Automatic modes require confirmation for the current tab and reset on tab change. Automatic requests wait 1.8 seconds and are limited to one every 30 seconds. Each request sends the line and nearby context, consumes Codex subscription quota and never saves the file. Compiling successfully does not guarantee correct behavior.
+
 ## Connections
 
 The default is local generation with Ollama on 127.0.0.1:11434. Install models separately with Ollama. The local model used for testing was qwen2.5-coder:1.5b. This small model can make mistakes. Check changes before saving.
@@ -59,4 +67,4 @@ The default limit is two correction rounds after the first check. Pick one to th
 
 ## Tests
 
-Run `.venv\Scripts\python.exe -m unittest -v test_ide test_team test_correction` for offline tests. The optional smoke.py runs local Ollama and writes preview.png. The two live check scripts explicitly use your own Codex quota and local Qwen on sample files. They are never run by setup or the launcher.
+Run `.venv\Scripts\python.exe -m unittest -v test_ide test_team test_correction test_assistance` for offline tests. The optional smoke.py runs local Ollama and writes preview.png. The two live check scripts explicitly use your own Codex quota and local Qwen on sample files. They are never run by setup or the launcher.

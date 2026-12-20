@@ -8,6 +8,8 @@ Anyone with access to the same unlocked Windows account can potentially use that
 
 The active file, prompts, recent conversation, selected team files, generated changes and test output may be sent to a provider depending on the action. Keep secrets out of code and prompts. Only use trusted local models, projects, executables and Codex configurations. Quota checks cannot control external billing settings.
 
+Codex line assistance sends the current line, up to 1,200 characters before it and 800 characters after it, and optionally a syntax diagnostic. Automatic modes require confirmation for the current tab and reset on tab changes. They use your own Codex quota even if you selected a local model for chat. Leave Include ChatGPT unchecked to avoid cloud inference.
+
 Python execution, PowerShell and automatic testing run with your Windows permissions. Temporary test directories do not isolate the process from your machine, files or network. Review generated code before running it. Leave automatic execution off for untrusted projects. Use an isolated environment if needed.
 
 Never redistribute your working directory, virtual environment, login files or screenshots of account data. Distribute clean tagged release archives. Avoid posting secrets in issues or logs.

@@ -34,9 +34,14 @@ class Gutter(QWidget):
 
 class Editor(QPlainTextEdit):
     prompt = Signal(str, int, int)
+    typed = Signal()
+    dismiss = Signal()
+    acceptLine = Signal()
 
     def __init__(self, path, source):
         super().__init__()
+        self.ghost = ""
+        self.has_hint = False
         self.path = path
         self.setObjectName("code")
         self.setFont(QFont("Consolas", 12))
@@ -65,9 +70,25 @@ class Editor(QPlainTextEdit):
         s.format.setProperty(s.format.Property.FullWidthSelection, True)
         self.setExtraSelections([s])
 
+    def paintEvent(self,ev):
+        super().paintEvent(ev)
+        if self.ghost:
+            p = QPainter(self.viewport())
+            p.setFont(self.font())
+            p.setPen(QColor("#939393"))
+            rect = self.cursorRect()
+            p.drawText(rect.left()+1,rect.top()+self.fontMetrics().ascent(),self.ghost)
+            p.end()
+
     def keyPressEvent(self, ev):
         if not self.isReadOnly():
+            if ev.key()==Qt.Key_Escape:
+                self.dismiss.emit()
+                return
             if ev.key() == Qt.Key_Tab and not ev.modifiers():
+                if self.has_hint:
+                    self.acceptLine.emit()
+                    return
                 self.insertPlainText("    ")
                 return
             if ev.key() in (Qt.Key_Return,Qt.Key_Enter) and not ev.modifiers():
@@ -81,4 +102,6 @@ class Editor(QPlainTextEdit):
                 self.insertPlainText("\n"+re.match(r"\s*",before)[0]+("    " if before.rstrip().endswith(":") else ""))
                 return
         super().keyPressEvent(ev)
+        if not self.isReadOnly() and ev.text() and ev.text().isprintable() and not ev.modifiers() & (Qt.ControlModifier|Qt.AltModifier):
+            self.typed.emit()
 

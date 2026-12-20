@@ -13,6 +13,7 @@ from PySide6.QtWidgets import *
 from editor import Editor
 import providers as ai
 from team_ui import TeamWorkflow
+from assistance import Assistance
 
 BASE = Path(__file__).resolve().parent
 
@@ -148,6 +149,7 @@ class Window(QMainWindow, TeamWorkflow):
         self.parts.setSizes([345,760,325])
         self.parts.setStretchFactor(1,1)
         self.body.layout().addWidget(self.topbar())
+        self.assist = Assistance(self)
         self.body.layout().addWidget(line())
         main = box(True,0,0)
         main.layout().addWidget(self.rail())
@@ -180,7 +182,9 @@ class Window(QMainWindow, TeamWorkflow):
                      ("Close tab","Ctrl+W",lambda:self.close_tab(self.tabs.currentIndex()))]),
             ("Edit",[(name.title(),key,lambda n=name:getattr(self.editor(),n)() if self.editor() else None)
                      for name,key in [("undo","Ctrl+Z"),("redo","Ctrl+Y"),("cut","Ctrl+X"),("copy","Ctrl+C"),("paste","Ctrl+V")]]
-                    +[("Find","Ctrl+F",self.find)]),
+                    +[("Find","Ctrl+F",self.find),
+                      ("Codex · Suggest completion","Ctrl+Space",lambda:self.assist.request()),
+                      ("Codex · Correct line","Ctrl+.",lambda:self.assist.request(True))]),
             ("View",[("AutoPilot","Ctrl+L",lambda:self.show_left(0)),("Explorer","Ctrl+Shift+E",lambda:self.show_left(1)),
                      ("AI usage","Ctrl+U",lambda:self.toggle(self.right)),("Terminal","Ctrl+"+chr(96),lambda:self.toggle(self.console))]),
             ("Run",[("Run Python","F5",self.run),("Run tests","Ctrl+F5",lambda:self.run(True)),("Stop","Shift+F5",self.proc.kill)])]:
@@ -191,7 +195,10 @@ class Window(QMainWindow, TeamWorkflow):
                 a.triggered.connect(lambda checked=False,f=fn:f())
         self.project = button("inventory-app",self.folder,"plain","Open project folder")
         self.run_btn = button("▶  Run",self.run,"primary","F5")
-        bar = row(label("   Chat-IDE  ","title"),menu,None,self.project,None,self.run_btn,
+        self.assist_mode = combo("Codex · Manual","Auto suggest","Autocorrect")
+        self.assist_mode.setMinimumWidth(150)
+        self.assist_mode.setToolTip("Per-tab Codex assistance · Ctrl+Space to suggest · Ctrl+. to correct")
+        bar = row(label("   Chat-IDE  ","title"),menu,None,self.project,None,self.assist_mode,self.run_btn,
                   button("\ue713",self.settings,"icon","Connections and routing"))
         bar.setFixedHeight(47)
         return bar
@@ -266,6 +273,16 @@ class Window(QMainWindow, TeamWorkflow):
         self.tabs.tabCloseRequested.connect(self.close_tab)
         self.tabs.currentChanged.connect(self.cursor)
         w.layout().addWidget(self.tabs,1)
+        self.hint_text = label("")
+        self.hint_text.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
+        self.hint_text.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        self.hint = row(label("  Codex  →","dim"),self.hint_text,
+                        button("Tab  Accept",lambda:self.assist.accept(),"primary"),
+                        button("Esc  Dismiss",lambda:self.assist.cancel()))
+        self.hint.layout().setStretch(1,1)
+        self.hint.setFixedHeight(45)
+        self.hint.hide()
+        w.layout().addWidget(self.hint)
         self.review = row(None,button("✓  Accept",lambda:self.resolve(True),"primary"),
                           button("×  Reject",lambda:self.resolve(False)),button("↻  Regenerate",self.retry),None)
         self.review.setFixedHeight(49)
@@ -391,6 +408,7 @@ class Window(QMainWindow, TeamWorkflow):
 
     def add_file(self,path,data):
         e = Editor(path,data)
+        self.assist.hook(e)
         self.tabs.addTab(e,path.name if path else "untitled.py")
         self.tabs.setCurrentWidget(e)
         e.document().modificationChanged.connect(lambda _:self.title(e))
@@ -450,6 +468,7 @@ class Window(QMainWindow, TeamWorkflow):
         return True
 
     def closeEvent(self,ev):
+        self.assist.cancel()
         if self.busy:
             self.stop.set()
             ev.ignore()
@@ -624,6 +643,7 @@ class Window(QMainWindow, TeamWorkflow):
             self.compose.clear()
 
     def ask(self,task,mode,start=0,end=0):
+        self.assist.cancel()
         if self.busy or self.pending:
             return self.warn("Finish the current request first.")
         if mode=="Team":
