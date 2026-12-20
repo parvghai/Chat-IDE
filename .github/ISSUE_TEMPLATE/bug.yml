@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a reproducible problem in Chat-IDE.
+body:
+  - type: markdown
+    attributes:
+      value: Use a minimal example. Remove personal paths, private code and login details. Never include tokens, authentication links or login codes.
+  - type: input
+    attributes:
+      label: Environment
+      description: Include the Chat-IDE version, Windows version and installation method.
+      placeholder: v0.4.1, Windows 11 x64, installer
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      description: Include the active interpreter or model if relevant.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Actual behavior
+      description: Include a redacted error message if available.
+    validations:
+      required: true

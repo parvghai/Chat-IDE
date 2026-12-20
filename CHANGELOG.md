@@ -1,0 +1,23 @@
+# Release history
+
+## [v0.4.1](https://github.com/parvghai/Chat-IDE/releases/tag/v0.4.1)
+
+- Bundled the native Codex client with the Windows installer.
+- Added browser sign-in from the AI usage panel. Existing Codex sessions can be reused.
+- Added a disconnect control for the current IDE session.
+
+## [v0.4.0](https://github.com/parvghai/Chat-IDE/releases/tag/v0.4.0)
+
+- Added local Pyright completions and diagnostics, a graphical debugger and project search.
+- Added interpreter selection, virtual environments, package management and session restore.
+- Included Tkinter and Turtle in the standalone Python runtime.
+
+## [v0.3.0](https://github.com/parvghai/Chat-IDE/releases/tag/v0.3.0)
+
+- Introduced the standalone Windows installer.
+- Added Codex completion suggestions and opt-in syntax correction.
+
+## [v0.2.0](https://github.com/parvghai/Chat-IDE/releases/tag/v0.2.0)
+
+- Released the Windows Python editor with local Ollama and optional ChatGPT routing.
+- Added multi-file planning, coding and review with bounded test and repair attempts.

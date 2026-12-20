@@ -4,6 +4,7 @@ __pycache__/
 check.png
 preview.png
 *.png
+!docs/images/*.png
 *.zip
 *.sha256
 *.log

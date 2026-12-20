@@ -1,82 +1,45 @@
-# Chat-IDE
+<p align="center"><img src="docs/images/mark.png" width="72" alt=""></p>
+<h1 align="center">Chat-IDE</h1>
+<p align="center">A Python IDE for Windows with local code intelligence and optional AI assistance.</p>
 
-Chat-IDE is a Windows Python editor with local code intelligence, a graphical debugger, project environments, optional AI assistance and a multi-file repair loop. You can run Python without connecting any model.
+<p align="center">
+  <a href="https://github.com/parvghai/Chat-IDE/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/parvghai/Chat-IDE?color=424950"></a>
+  <a href="https://github.com/parvghai/Chat-IDE/actions/workflows/windows.yml"><img alt="Windows tests" src="https://github.com/parvghai/Chat-IDE/actions/workflows/windows.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-424950"></a>
+</p>
 
-## Install on Windows
+<p align="center">
+  <a href="https://github.com/parvghai/Chat-IDE/releases/download/v0.4.1/Chat-IDE-v0.4.1-Setup-x64.exe"><strong>Download for Windows 10/11 x64</strong></a> ·
+  <a href="docs/guide.md">User guide</a> ·
+  <a href="CHANGELOG.md">Release history</a> ·
+  <a href="ROADMAP.md">Roadmap</a>
+</p>
 
-**Recommended for Windows 10/11 x64** · [Download the v0.4.1 installer](https://github.com/parvghai/Chat-IDE/releases/download/v0.4.1/Chat-IDE-v0.4.1-Setup-x64.exe). Close any running Chat-IDE windows before upgrading. Run Setup and open Chat-IDE from Start. The unsigned installer includes Python 3.14.11, Tkinter, Turtle, pip, Qt, a private Node runtime for Pyright and native Codex 0.170.0. No separate Python, Node.js or Codex installation is required. Windows may show a SmartScreen warning. Compare the published SHA-256 checksum before running.
+![Chat-IDE running the inventory example with the Python editor, test output and AI usage panel visible](docs/images/workspace.png)
 
-### Alternative source setup
+## Run your first project
 
-1. Install [64-bit Python 3.14](https://www.python.org/downloads/windows/) and enable the option to add Python to PATH.
-2. Download the Windows ZIP from [Releases](https://github.com/parvghai/Chat-IDE/releases/latest) and extract it to a writable folder.
-3. Run **setup.cmd** once. It creates a virtual environment and downloads PySide6 Essentials, Pyright and Node. This requires access to PyPI, npm and GitHub.
-4. Open **Chat-IDE.cmd**. The included inventory example is ready to run.
+1. Download the **v0.4.1** installer above. It is unsigned. [Verify its SHA-256 checksum](docs/guide.md#verify-the-installer) before running Setup.
+2. Launch **Chat-IDE** from Start. Python, Tkinter, Turtle, Pyright, Node.js and Codex are included.
+3. In the bundled inventory project, open `report.py`. Press **F5** to run it or **Ctrl+F5** to run the tests.
+4. Set a breakpoint inside `print_report` with **F9**. Press **F6** to debug and **F10** to step through the loop.
 
-### Connect your models
+## Choose how you work
 
-For local AI, install [Ollama for Windows](https://ollama.com/download/windows), start it and run `ollama pull qwen2.5-coder:1.5b` in PowerShell, or install another compatible local coding model. Refresh the IDE connections after downloading. The release contains no model weights.
+| Mode | What you can do | Setup |
+| --- | --- | --- |
+| Python | Get Pyright completions, inspect variables, manage packages and run tests. | No sign-in required. |
+| Local AI | Ask about a file, propose edits or generate code with `#Prompt`. | Install [Ollama](https://ollama.com/download/windows) and pull a model such as `qwen2.5-coder:1.5b`. |
+| ChatGPT | Request a completion with **Ctrl+Space** or check a line with **Ctrl+.** | Choose **Sign in with ChatGPT** in the AI usage panel and follow the browser prompts. |
+| Team | Split planning, coding and review across models. Inspect a multi-file diff before accepting changes. | [Configure roles and test retries](docs/guide.md#team-mode). |
 
-Select **Sign in with ChatGPT** under AI usage. If you have an existing ChatGPT session in Codex, the IDE can reuse it. Otherwise complete sign-in in your browser and return to the IDE. Your available models and quota load automatically. Use **Disconnect** to disable cloud requests for this session. This leaves your local Codex login intact. Check your account billing settings before enabling cloud usage.
+ChatGPT starts **off**. When enabled, Codex uses your own account and quota. Chat-IDE has no paid API fallback. The usage panel shows reported limits and session tokens.
 
-The Windows installer bundles the native client. Only the alternative source ZIP requires a separate [Codex CLI](https://github.com/openai/codex) for cloud features. Never paste passwords, API keys, cookies or login codes into AutoPilot. No publisher credentials are provided. See [account and execution safety](SECURITY.md).
+**Before running generated code**, review the changes. Automatic correction runs tests in temporary folders with your Windows permissions. Cloud requests can include code and test output. [Read about account access, local history and execution safety](SECURITY.md).
 
-## A first session
+## Project resources
 
-- Open the included inventory example. F5 runs the active file. Ctrl+F5 runs unittest discovery on saved files in the project folder. Save other tabs first.
-- Ctrl+N creates a file. Type `#Prompt Write a Python function to count words` on its own line and press Enter. Accept changes in memory, undo with Ctrl+Z or save with Ctrl+S.
-- Ask uses the active file and recent chat. Edit proposes a full replacement for the active file. Start a new conversation with + to clear context. Keep files under 14,000 characters for AI use.
-- Ctrl+Shift+O opens a project folder. Ctrl+Shift+E toggles Explorer. Ctrl+L toggles AutoPilot and Ctrl+U toggles usage.
-- Each terminal command runs in a fresh Windows PowerShell process. Run and tests use the selected Python interpreter. Commands and Python files execute with your Windows permissions. Run only trusted code.
+- [Install from source](docs/guide.md#alternative-source-setup) · [Troubleshooting](docs/guide.md#troubleshooting)
+- [Contribute and run tests](CONTRIBUTING.md) · [Report a bug or propose a feature](https://github.com/parvghai/Chat-IDE/issues/new/choose)
 
-## Development tools in v0.4.0
-
-| Action | How to use it |
-|---|---|
-| Local IntelliSense | Type a dot or two identifier characters, or press Ctrl+J. Pyright runs locally without AI quota. |
-| Diagnostics | Hover over an underlined line or press Ctrl+Shift+M for issues in open tabs. Double-click to jump. |
-| Debugger | Click the gutter or press F9 on an executable line. F6 starts or continues, F10 steps over, F11 steps into and Shift+F11 steps out. Inspect variables and the call stack in the debugger panel. Shift+F5 stops. Save project files before debugging. |
-| Interpreter | Click Python in the status bar or press Ctrl+Alt+P. Choose a trusted Python executable per project. |
-| Virtual environments | Choose Create venv to make a new environment under the current project. Use the dropdown to switch back. |
-| Packages | Select an interpreter, then list, install, upgrade or remove packages. Use a project environment for local wheels and project dependencies. |
-| Search | Ctrl+Shift+F searches text files and open buffers in the project. Double-click a match. Skips hidden folders, common dependency and build folders, and files over 2 MB. Shows up to 1,000 matches. |
-| Sessions | Reopening restores the last folder, saved tabs, cursor positions, breakpoints, interpreter and panel widths. Save unsaved work before closing. |
-| Local chat history | Ctrl+Shift+H or History shows the current chat and up to 25 recent project transcripts, with an option to clear them. History is saved locally on project changes and normal exit. Restored transcripts do not enter new AI prompts automatically. |
-
-## Codex suggestions and autocorrect
-
-Enable **Include ChatGPT** and wait for an eligible Codex model. These controls always use ChatGPT, even if an Ollama model is selected for chat. Choose a Codex model in the picker to override the default eligible model. The default **Codex · Manual** mode makes no automatic requests.
-
-- Use **Ctrl+Space** at the end of a Python line to see a suggested continuation, or **Ctrl+.** to check the current line for mistakes. **Tab** accepts and **Esc** dismisses. Editing or moving the cursor discards a pending suggestion.
-- Select **Auto suggest** in the top bar to request completions after a typing pause. **Autocorrect** checks the current line when Python reports a syntax error there. Only insertion or deletion of one punctuation mark that makes the file compile can apply automatically. Other changes need confirmation. Use **Ctrl+Z** to undo.
-- Automatic modes require confirmation for the current tab and reset on tab change. Automatic requests wait 1.8 seconds and are limited to one every 30 seconds. Each request sends the line and nearby context, consumes Codex subscription quota and never saves the file. Compiling successfully does not guarantee correct behavior.
-
-## Connections
-
-The default is local generation with Ollama on 127.0.0.1:11434. Install models separately with Ollama. The local model used for testing was qwen2.5-coder:1.5b. This small model can make mistakes. Check changes before saving.
-
-ChatGPT is off at every launch. Once enabled, the IDE checks the signed-in Codex account, model availability and limits every two minutes. No paid API transport is included. The $0 API label represents this app's API charges only. Provider billing settings are outside the IDE's control. Leave ChatGPT unchecked for local-only inference.
-
-With cloud enabled, Auto chooses one model per prompt. Economy prefers local, Quality prefers the first eligible Codex model, and Balanced uses Codex for long prompts and selected review, debugging and refactoring keywords. Select a model manually to override. Model availability and limits can change between checks. The app declines Codex generation when quota is unknown, less than or equal to 10% remains in a reported window, or paid credits are detected. Failed requests can be retried manually. Session counts sum reported tokens for completed requests. The chart shows the last 18.
-
-## Team mode
-
-Open the Python files you want to change in the project folder. Use tab order to place dependencies first. Choose **Team** in the Ask/Edit menu, enter one task and press Enter. Pick up to eight open files totaling 12,000 characters, including unsaved edits. Team uses its own role and model choices.
-
-Local only runs sequentially. To split work, first enable **Include ChatGPT**. Choose ChatGPT for planning and review with Ollama coding, or reverse those roles. For N files the first option plans N+1 Codex requests and the reverse plans N. The selected files, prompt and generated work can be sent to Codex. There is no paid API fallback.
-
-Planning runs once. The coder then sees prior proposed changes. Review of each file can overlap coding of the next. The last review includes all proposed files. Review notes are advisory and earlier files are not automatically revised. Stop, invalid Python, or provider failure cancels the batch without applying any edits. Already submitted requests can still consume quota.
-
-Inspect the diff and review notes in each tab before accepting or rejecting the batch. Acceptance changes editor buffers only. Save each changed tab before running tests. Each file has its own undo history.
-
-### Automatic correction
-
-Select **Team**, enter a task and choose **ChatGPT plans and reviews · Local codes** with Qwen. Select source tabs, required Python dependencies and fixed unittest tabs named test_*.py. Choose **Test and repair existing code** to check current buffers first, or **Generate, test and correct** to start with planning and generation. **Review only** retains the original manual approval workflow and does not execute generated code.
-
-Automatic modes run the selected tests in fresh temporary copies using the selected project interpreter. Only use trusted projects. These copies run with your Windows account permissions and do not provide a security sandbox. No project data files or unselected modules are copied. The reviewer receives the selected sources, tests and a test output excerpt. The coder receives the review and a test output excerpt. Check the selection for sensitive information.
-
-The default limit is two correction rounds after the first check. Pick one to three. Test failures or reviewer objections trigger another round. Only passing tests plus reviewer approval open the batch diff. Zero runnable tests, timeouts (30 seconds per run), quota blocks and exhausted attempts stop the job without applying edits. Each additional review uses subscription quota when ChatGPT is reviewing. The dialog shows the maximum request count.
-
-## Tests
-
-Run `.venv\Scripts\python.exe -m unittest -v test_ide test_team test_correction test_assistance test_workspace` after setup. The separate runtime_check.py is for testing the installed Python with a Windows-only PATH using -I -B. The optional smoke.py runs local Ollama and writes preview.png. The two live check scripts explicitly use your own Codex quota and local Qwen on sample files. They are never run by setup or the launcher.
+Chat-IDE source code is available under the [MIT license](LICENSE). Bundled third-party software retains its own licenses.

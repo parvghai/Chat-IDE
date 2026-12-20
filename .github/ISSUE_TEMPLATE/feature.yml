@@ -1,0 +1,19 @@
+name: Feature request
+description: Suggest an improvement to a workflow.
+body:
+  - type: textarea
+    attributes:
+      label: What are you trying to do?
+      description: Describe the task and where the current workflow gets in the way.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: How should Chat-IDE behave?
+      description: Walk through an example using public or fictional data.
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Alternatives and tradeoffs
+      description: Mention any workarounds, privacy considerations or model requirements.
