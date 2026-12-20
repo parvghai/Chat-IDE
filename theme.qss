@@ -1,0 +1,37 @@
+* {color:#eeeeee; background:#131313; border:none; font: 10.5pt "Segoe UI";}
+QMainWindow, QSplitter {background:#393939}
+QSplitter::handle {background:#393939}
+QLabel {background:transparent}
+QLabel#title {font:600 13pt "Segoe UI";color:white}
+QLabel#dim {color:#aeaeae;font:10pt "Segoe UI"}
+QPushButton, QComboBox {background:#212121;border:1px solid #444;border-radius:6px;padding:5px 9px}
+QPushButton:hover, QComboBox:hover,QMenu::item:selected, QMenuBar::item:selected {background:#333}
+QPushButton:disabled {color:#777}
+QPushButton#primary {background:#eee;color:#111; font-weight:600; padding:5px 15px}
+QPushButton#primary:hover {background:#ccc}
+QPushButton#icon {font:14pt "Segoe MDL2 Assets"; background:transparent;border:none;padding:9px}
+QPushButton#icon:hover,QPushButton#icon:checked {background:#303030;border-left:3px solid white}
+QPushButton#plain {background:transparent;border:none;padding:5px}
+QPushButton#plain:hover {background:#333}
+QFrame#box,QPlainTextEdit#compose,QLineEdit {background:#202020;border:1px solid #444;border-radius:9px;padding:8px}
+QPlainTextEdit#code {font:12pt "Consolas";background:#131313;selection-background-color:#515151}
+QPlainTextEdit#term {font:11pt "Consolas";padding:6px}
+QTextBrowser {padding:2px;selection-background-color:#555}
+QTabWidget::pane {border-top:1px solid #404040}
+QTabBar::tab {background:#1d1d1d;border:1px solid #383838;border-bottom:none;color:#bfbfbf;padding:9px 13px;border-top-left-radius:7px;border-top-right-radius:7px}
+QTabBar::tab:selected {background:#262626;border-top:3px solid #e5e5e5;color:white}
+QProgressBar {background:#414141;max-height:9px;border-radius:4px}
+QProgressBar::chunk {background:#ddd;border-radius:4px}
+QScrollBar:vertical {width:9px;background:transparent}
+QScrollBar:horizontal {height:9px;background:transparent}
+QScrollBar::handle {background:#444;border-radius:4px;min-height:20px;min-width:20px}
+QScrollBar::add-line,QScrollBar::sub-line {height:0;width:0}
+QMenu {border:1px solid #444;padding:5px}
+QMenu::item {padding:7px 25px}
+QMenuBar::item {padding:6px 10px}
+QComboBox QAbstractItemView {selection-background-color:#444;padding:5px}
+QTreeView {selection-background-color:#333}
+QTreeView::item {height:28px}
+QStatusBar {border-top:1px solid #333}
+QFrame#line {background:#393939}
+QToolTip {color:white;background:#202020;padding:4px}

@@ -1,0 +1,13 @@
+# Account and execution safety
+
+Chat-IDE is a desktop application. It has no central sign-in service, token relay, publisher account connection or remote API for other installations. The app talks to Ollama on 127.0.0.1 and to a local Codex CLI subprocess over standard input and output.
+
+ChatGPT is optional and disabled on startup. When enabled, the subprocess uses the current operating system user's default .codex directory. The app ignores inherited CODEX_HOME overrides and excludes OpenAI and Codex API key variables from that subprocess. It checks for ChatGPT authentication before sending inference requests. Codex manages its own login, credentials and service configuration. Use a trusted installation and verify the account with `codex login status`.
+
+Anyone with access to the same unlocked Windows account can potentially use that account's existing sessions. Use separate Windows profiles on shared machines and run `codex logout` when needed. Unchecking the IDE option stops new cloud routing in this app. It does not sign you out of Codex or withdraw previously submitted requests.
+
+The active file, prompts, recent conversation, selected team files, generated changes and test output may be sent to a provider depending on the action. Keep secrets out of code and prompts. Only use trusted local models, projects, executables and Codex configurations. Quota checks cannot control external billing settings.
+
+Python execution, PowerShell and automatic testing run with your Windows permissions. Temporary test directories do not isolate the process from your machine, files or network. Review generated code before running it. Leave automatic execution off for untrusted projects. Use an isolated environment if needed.
+
+Never redistribute your working directory, virtual environment, login files or screenshots of account data. Distribute clean tagged release archives. Avoid posting secrets in issues or logs.

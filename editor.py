@@ -1,0 +1,84 @@
+import re
+from PySide6.QtCore import Qt, QRect, Signal
+from PySide6.QtGui import QColor, QFont, QPainter, QSyntaxHighlighter, QTextCharFormat, QTextCursor
+from PySide6.QtWidgets import QPlainTextEdit, QWidget, QTextEdit
+
+
+class PythonColors(QSyntaxHighlighter):
+    def highlightBlock(self, text):
+        for m in re.finditer(r"""#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:class|def|from|import|if|else|for|in|return|while|with|try|except|raise|as|yield|async|await|and|or|not|None|True|False)\b|\b\d+\b""", text):
+            fmt = QTextCharFormat()
+            if m[0][0] in "#'\"":
+                fmt.setForeground(QColor("#bdbdbd"))
+                fmt.setFontItalic(m[0].startswith("#"))
+            else:
+                fmt.setFontWeight(QFont.Weight.Bold)
+                fmt.setForeground(QColor("#ffffff"))
+            self.setFormat(m.start(), len(m[0]), fmt)
+
+
+class Gutter(QWidget):
+    def paintEvent(self, event):
+        e = self.parent()
+        p = QPainter(self)
+        p.setFont(e.font())
+        p.setPen(QColor("#929292"))
+        b = e.firstVisibleBlock()
+        while b.isValid():
+            y = int(e.blockBoundingGeometry(b).translated(e.contentOffset()).top())
+            if y > self.height():
+                break
+            p.drawText(QRect(0,y,self.width()-14,e.fontMetrics().height()), Qt.AlignRight, str(b.blockNumber()+1))
+            b = b.next()
+
+
+class Editor(QPlainTextEdit):
+    prompt = Signal(str, int, int)
+
+    def __init__(self, path, source):
+        super().__init__()
+        self.path = path
+        self.setObjectName("code")
+        self.setFont(QFont("Consolas", 12))
+        self.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.setTabStopDistance(self.fontMetrics().horizontalAdvance("    "))
+        self.gutter = Gutter(self)
+        self.setViewportMargins(54,0,0,0)
+        self.updateRequest.connect(lambda *_: self.gutter.update())
+        self.colors = PythonColors(self.document())
+        self.setPlainText(source)
+        self.document().setModified(False)
+        self.cursorPositionChanged.connect(self.mark)
+        self.mark()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.gutter.setGeometry(0,self.viewport().y(),54,self.viewport().height())
+
+    def mark(self):
+        if self.isReadOnly():
+            return
+        s = QTextEdit.ExtraSelection()
+        s.cursor = self.textCursor()
+        s.cursor.clearSelection()
+        s.format.setBackground(QColor("#1d1d1d"))
+        s.format.setProperty(s.format.Property.FullWidthSelection, True)
+        self.setExtraSelections([s])
+
+    def keyPressEvent(self, ev):
+        if not self.isReadOnly():
+            if ev.key() == Qt.Key_Tab and not ev.modifiers():
+                self.insertPlainText("    ")
+                return
+            if ev.key() in (Qt.Key_Return,Qt.Key_Enter) and not ev.modifiers():
+                c = self.textCursor()
+                line = c.block().text()
+                m = re.match(r"\s*#prompt\s+(.+)",line,re.I)
+                if m:
+                    self.prompt.emit(m[1],c.block().position(),c.block().position()+c.block().length()-1)
+                    return
+                before = line[:c.positionInBlock()]
+                self.insertPlainText("\n"+re.match(r"\s*",before)[0]+("    " if before.rstrip().endswith(":") else ""))
+                return
+        super().keyPressEvent(ev)
+
