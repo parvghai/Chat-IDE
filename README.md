@@ -4,7 +4,7 @@ Chat-IDE is a Windows Python editor with local code intelligence, a graphical de
 
 ## Install on Windows
 
-**Recommended for Windows 10/11 x64** · [Download the v0.4.0 installer](https://github.com/parvghai/Chat-IDE/releases/download/v0.4.0/Chat-IDE-v0.4.0-Setup-x64.exe). Close any running Chat-IDE windows before upgrading. Run Setup and open Chat-IDE from Start. The unsigned installer includes Python 3.14.11, Tkinter, Turtle, pip, Qt and a private Node runtime for Pyright. No separate Python or Node installation is needed for the editor. Windows may show a SmartScreen warning. Compare the published SHA-256 checksum before running.
+**Recommended for Windows 10/11 x64** · [Download the v0.4.1 installer](https://github.com/parvghai/Chat-IDE/releases/download/v0.4.1/Chat-IDE-v0.4.1-Setup-x64.exe). Close any running Chat-IDE windows before upgrading. Run Setup and open Chat-IDE from Start. The unsigned installer includes Python 3.14.11, Tkinter, Turtle, pip, Qt, a private Node runtime for Pyright and native Codex 0.170.0. No separate Python, Node.js or Codex installation is required. Windows may show a SmartScreen warning. Compare the published SHA-256 checksum before running.
 
 ### Alternative source setup
 
@@ -17,15 +17,9 @@ Chat-IDE is a Windows Python editor with local code intelligence, a graphical de
 
 For local AI, install [Ollama for Windows](https://ollama.com/download/windows), start it and run `ollama pull qwen2.5-coder:1.5b` in PowerShell, or install another compatible local coding model. Refresh the IDE connections after downloading. The release contains no model weights.
 
-For optional ChatGPT access, install the [OpenAI Codex CLI](https://github.com/openai/codex) under your Windows account. With Node.js and npm installed, run the following in a separate terminal.
+Select **Sign in with ChatGPT** under AI usage. If you have an existing ChatGPT session in Codex, the IDE can reuse it. Otherwise complete sign-in in your browser and return to the IDE. Your available models and quota load automatically. Use **Disconnect** to disable cloud requests for this session. This leaves your local Codex login intact. Check your account billing settings before enabling cloud usage.
 
-```powershell
-npm install -g @openai/codex
-codex login
-codex login status
-```
-
-Choose ChatGPT login with your own eligible account. Enable **Include ChatGPT** for this IDE session. The CLI manages authentication. Never paste passwords, API keys, session cookies or login codes into AutoPilot. No shared subscription, authentication files, hosted backend or publisher credentials are provided. See [account and execution safety](SECURITY.md).
+The Windows installer bundles the native client. Only the alternative source ZIP requires a separate [Codex CLI](https://github.com/openai/codex) for cloud features. Never paste passwords, API keys, cookies or login codes into AutoPilot. No publisher credentials are provided. See [account and execution safety](SECURITY.md).
 
 ## A first session
 

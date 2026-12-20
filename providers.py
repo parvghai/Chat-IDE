@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from urllib.parse import urlsplit
 
 HOST = "http://127.0.0.1:11434/api/"
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -62,12 +63,15 @@ def ollama(name, prompt, emit, stop):
 
 
 def codex_exe():
+    bundled = Path(__file__).resolve().parent/"tools"/"codex"/"codex.exe"
+    if bundled.is_file():
+        return str(bundled)
     npm = Path.home() / "AppData/Roaming/npm/node_modules/@openai/codex/node_modules/@openai"
     binary = shutil.which("codex.exe") or next(npm.glob("codex-win32-*/vendor/*/bin/codex.exe"), None)
     if not binary and os.name != "nt":
         binary = shutil.which("codex")
     if not binary:
-        raise RuntimeError("Install Codex CLI and run codex login.")
+        raise RuntimeError("Codex missing. Reinstall Chat-IDE using the Windows installer.")
     return str(binary)
 
 
@@ -79,14 +83,15 @@ class Codex:
 
     def __enter__(self):
         env = codex_environment()
+        binary = codex_exe()
         self.tmp = tempfile.TemporaryDirectory()
-        self.proc = subprocess.Popen([codex_exe(), "app-server", "-c", 'model_provider="openai"',
+        self.proc = subprocess.Popen([binary, "app-server", "-c", 'model_provider="openai"',
                                       "-c", 'web_search="disabled"'],
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                      creationflags=HIDDEN, cwd=self.tmp.name, env=env, encoding="utf-8")
         threading.Thread(target=self.read, daemon=True).start()
         try:
-            self.call("initialize", {"clientInfo": {"name": "chat_ide", "version": "0.4.0"}})
+            self.call("initialize", {"clientInfo": {"name": "chat_ide", "version": "0.4.1"}})
             self.send({"method": "initialized"})
             return self
         except Exception:
@@ -139,10 +144,32 @@ class Codex:
                     raise RuntimeError(msg["error"]["message"])
                 return msg["result"]
 
+    def sign_in(self,open_browser):
+        account = self.call("account/read", {"refreshToken":False}).get("account")
+        if account:
+            if account.get("type")=="chatgpt":
+                return
+            raise RuntimeError("Codex is using another login type. Sign out of that profile before connecting ChatGPT.")
+        login = self.call("account/login/start",{"type":"chatgpt"})
+        url = login["authUrl"]
+        parts = urlsplit(url)
+        if (parts.scheme!="https" or parts.netloc not in {"auth.openai.com","chatgpt.com","auth.chatgpt.com"}
+                or not open_browser(url)):
+            self.call("account/login/cancel",{"loginId":login["loginId"]})
+            raise RuntimeError("Could not open the official sign-in page. Check your default browser.")
+        deadline = time.monotonic()+300
+        while True:
+            msg = self.event(deadline)
+            p = msg.get("params",{})
+            if msg.get("method")=="account/login/completed" and p.get("loginId")==login["loginId"]:
+                if not p.get("success"):
+                    raise RuntimeError("Sign-in was not completed. Try again.")
+                return
+
     def limits(self):
         account = self.call("account/read", {"refreshToken": False}).get("account") or {}
         if account.get("type") != "chatgpt":
-            raise RuntimeError("ChatGPT sign-in required. Run codex login.")
+            raise RuntimeError("Session expired. Sign in with ChatGPT again.")
         data = self.call("account/rateLimits/read", {})
         return (data.get("rateLimitsByLimitId") or {}).get("codex") or data["rateLimits"]
 

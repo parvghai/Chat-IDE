@@ -14,4 +14,6 @@ Python execution, PowerShell and automatic testing run with your Windows permiss
 
 Never redistribute your working directory, virtual environment, login files or screenshots of account data. Distribute clean tagged release archives. Avoid posting secrets in issues or logs.
 
+The v0.4.1 Windows installer includes the signed native OpenAI Codex 0.170.0 executable and its notices. Sign-in uses the Codex-managed browser callback. Disconnect stops new cloud routing without deleting the user's saved CLI login. To sign out of the shared Codex profile entirely, close Chat-IDE and run `& "$env:LOCALAPPDATA\Programs\Chat-IDE\tools\codex\codex.exe" logout` in PowerShell for a default installation. This also signs out other clients using that profile.
+
 Project paths, interpreter selections and recent chat transcripts are stored in plain text under `%LOCALAPPDATA%\Chat-IDE\workspace-v1.json` for the current Windows user. Clear project chats from History. To skip reading and writing sessions, start the app with the environment variable CHAT_IDE_TEMP_SESSION set to 1. ChatGPT authorization and auto-assistance opt-ins are not restored. Only open trusted projects and interpreters. Local analysis can invoke Python, and installing packages can execute package code.

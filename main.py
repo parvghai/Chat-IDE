@@ -4,6 +4,7 @@ import html
 import time
 import threading
 import subprocess
+import webbrowser
 from pathlib import Path
 from datetime import datetime
 
@@ -93,6 +94,8 @@ class Chart(QWidget):
 
 
 class Bus(QObject):
+    login_result = Signal(object)
+    browser_open = Signal()
     progress = Signal(object)
     completed = Signal(object)
     status = Signal(object)
@@ -113,7 +116,7 @@ class Composer(QPlainTextEdit):
 class Window(QMainWindow, TeamWorkflow, Workspace):
     def __init__(self, discover=True):
         super().__init__()
-        self.setWindowTitle("Chat-IDE 0.4.0")
+        self.setWindowTitle("Chat-IDE 0.4.1")
         self.resize(1490,890)
         self.root = BASE/"inventory-app"
         self.init_workspace(discover)
@@ -121,6 +124,9 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.busy = self.checking = False
         self.pending = self.job = None
         self.bus = Bus()
+        self.login_stop = None
+        self.bus.login_result.connect(self.login_finished)
+        self.bus.browser_open.connect(self.wait_for_browser)
         self.bus.status.connect(self.connections)
         self.bus.chunk.connect(self.stream)
         self.bus.finished.connect(self.finish)
@@ -337,6 +343,11 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.cloud_state = label("Checking…","dim")
         self.cloud_state.setWordWrap(True)
         add(self.cloud_state)
+        self.login_btn=button("Sign in with ChatGPT",self.login_clicked,"primary")
+        add(self.login_btn)
+        self.login_note=label("Enables Codex for this session. Prompts and code may be sent to ChatGPT.","dim")
+        self.login_note.setWordWrap(True)
+        add(self.login_note)
         self.meters = []
         for title in ["Session quota","Weekly quota"]:
             bar = QProgressBar()
@@ -501,6 +512,8 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         return True
 
     def closeEvent(self,ev):
+        if self.login_stop:
+            self.login_stop.set()
         self.assist.cancel()
         if self.busy:
             self.stop.set()
@@ -595,17 +608,69 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
     def settings(self):
         QMessageBox.information(self,"Connections","Zero Extra Cost is always on. No paid API keys are used.\n\n"
             "Ollama   127.0.0.1:11434\nInstall models with ollama pull in the terminal, then refresh.\n\n"
-            "ChatGPT   Codex CLI\nRun codex login in an external terminal to sign in. Enable Include ChatGPT to allow cloud requests.\n\n"
+            "ChatGPT   Codex\nSelect Sign in with ChatGPT in AI usage. Complete sign-in in your browser. Disconnect disables cloud routing for this session.\n\n"
             "Economy prefers local. Balanced routes longer prompts and debugging, refactoring or review to ChatGPT when enabled. Quality prefers ChatGPT. A manual selection overrides routing.")
 
     def consent(self,on):
         if on:
-            on = QMessageBox.question(self,"Allow ChatGPT this session?",
-                "Eligible requests send your prompt, active file and recent conversation to Codex. "
-                "Check for secrets first. Included quota is limited. Disable automatic credit purchases in your account before enabling. "
-                "Chat-IDE cannot enforce account billing settings.\n\nEnable ChatGPT for this session?",
-                QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes
+            self.allow.setChecked(False)
+            self.right.show()
+            self.connect_chatgpt()
+        else:
+            self.set_cloud(False)
+
+    def wait_for_browser(self):
+        if self.login_stop:
+            self.cloud_state.setText("Complete sign-in in your browser…")
+
+    def login_clicked(self):
+        if self.login_stop:
+            self.login_stop.set()
+            self.login_btn.setText("Cancelling…")
+        elif self.allow.isChecked():
+            self.set_cloud(False)
+        else:
+            self.connect_chatgpt()
+
+    def connect_chatgpt(self):
+        if self.login_stop or self.busy:
+            return
+        self.login_stop=stop=threading.Event()
+        self.login_btn.setText("Cancel sign-in")
+        self.allow.setEnabled(False)
+        self.cloud_state.setText("Checking your Codex sign-in…")
+        def browser(url):
+            if stop.is_set():
+                return False
+            self.bus.browser_open.emit()
+            return webbrowser.open(url,new=2)
+        def worker():
+            error=None
+            try:
+                with ai.Codex(stop) as client:
+                    client.sign_in(browser)
+            except Exception as exc:
+                error = str(exc) if type(exc) is RuntimeError and not any(
+                    key in str(exc).lower() for key in ("http","token","key","authurl")) else "Unable to connect. Retry sign-in."
+            self.bus.login_result.emit(error)
+        threading.Thread(target=worker,daemon=True).start()
+
+    def login_finished(self,error):
+        cancelled=self.login_stop.is_set()
+        self.login_stop=None
+        self.allow.setEnabled(True)
+        if error or cancelled:
+            self.cloud_state.setText("Sign-in cancelled" if cancelled else error)
+            self.login_btn.setText("Sign in with ChatGPT")
+            return
+        self.set_cloud(True)
+
+    def set_cloud(self,on):
         self.allow.setChecked(on)
+        self.login_btn.setText("Disconnect" if on else "Sign in with ChatGPT")
+        self.login_note.setText("Uses your Codex login. Disconnect keeps the saved login." if on else
+                                "Enables Codex for this session. Prompts and code may be sent to ChatGPT.")
+        self.cloud_state.setText("Loading models and quota…" if on else "Off")
         self.cloud = []
         self.populate()
         if self.checking:
@@ -632,7 +697,7 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
             except Exception:
                 local_error = "Start Ollama and refresh"
             if not enabled:
-                self.bus.status.emit((names,[],{},"Off · Enable Include ChatGPT",local_error))
+                self.bus.status.emit((names,[],{},"Off",local_error))
                 return
             try:
                 with ai.Codex() as client:
@@ -655,7 +720,11 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
             self.refresh()
             return
         self.local_state.setText(err or "\n".join(self.locals) or "No local models installed")
-        self.cloud_state.setText(why or "Connected  ·  "+str(limits.get("planType","")).title())
+        if not self.login_stop:
+            self.cloud_state.setText(why or "Connected  ·  "+str(limits.get("planType","")).title())
+        if self.allow.isChecked() and why.startswith("Session expired"):
+            self.allow.setChecked(False)
+            self.login_btn.setText("Sign in with ChatGPT")
         for key,(a,b,c,bar) in zip(["primary","secondary"],self.meters):
             data = limits.get(key) or {}
             minutes = data.get("windowDurationMins")
