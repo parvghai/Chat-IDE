@@ -2,6 +2,7 @@
 import difflib
 import html
 import threading
+from dataclasses import replace
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QLabel,QComboBox,QListWidget,QListWidgetItem,
     QDialogButtonBox,QPlainTextEdit,QTabWidget,QSpinBox,QHBoxLayout)
 from PySide6.QtCore import Qt
@@ -145,6 +146,7 @@ class TeamWorkflow:
         if team.cloud and (not self.allow.isChecked() or team.cloud not in self.cloud):
             return self.warn("ChatGPT unavailable. Refresh connections or select Local only.")
         self.team_editors = editors
+        team = replace(team,interpreter=str(self.python))
         self.originals = {k:e.toPlainText() for k,e in editors.items()}
         for e in editors.values():
             e.setReadOnly(True)
@@ -156,6 +158,8 @@ class TeamWorkflow:
         self.send.setText("■")
         self.left.show()
         self.left.setCurrentIndex(0)
+        self.archive_chat()
+        self.has_chat=True
         self.chat.clear()
         self.chat.append("<b>You</b><br>"+html.escape(task))
         self.trace.setText("Testing existing code…" if team.check_first else "Planning changes…")

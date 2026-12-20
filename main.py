@@ -8,12 +8,14 @@ from pathlib import Path
 from datetime import datetime
 
 from PySide6.QtCore import Qt, QObject, Signal, QTimer, QProcess, QSaveFile, QIODevice, QProcessEnvironment
-from PySide6.QtGui import QPainter, QColor, QTextCursor, QAction, QShortcut, QFont, QTextCharFormat
+from PySide6.QtGui import QPainter, QColor, QTextCursor, QAction, QShortcut, QFont, QTextCharFormat, QIcon
 from PySide6.QtWidgets import *
 from editor import Editor
 import providers as ai
 from team_ui import TeamWorkflow
 from assistance import Assistance
+from workspace import Workspace
+from language import Language
 
 BASE = Path(__file__).resolve().parent
 
@@ -108,12 +110,13 @@ class Composer(QPlainTextEdit):
             super().keyPressEvent(ev)
 
 
-class Window(QMainWindow, TeamWorkflow):
+class Window(QMainWindow, TeamWorkflow, Workspace):
     def __init__(self, discover=True):
         super().__init__()
-        self.setWindowTitle("Chat-IDE")
+        self.setWindowTitle("Chat-IDE 0.4.0")
         self.resize(1490,890)
         self.root = BASE/"inventory-app"
+        self.init_workspace(discover)
         self.locals, self.cloud, self.history = [], [], []
         self.busy = self.checking = False
         self.pending = self.job = None
@@ -128,7 +131,7 @@ class Window(QMainWindow, TeamWorkflow):
         self.proc.setProcessChannelMode(QProcess.MergedChannels)
         self.proc.readyReadStandardOutput.connect(self.output)
         self.proc.finished.connect(self.exited)
-        self.proc.errorOccurred.connect(lambda _: self.log(self.proc.errorString()))
+        self.proc.errorOccurred.connect(self.process_error)
         self.body = box(False,0,0)
         self.setCentralWidget(self.body)
         self.parts = QSplitter()
@@ -136,6 +139,8 @@ class Window(QMainWindow, TeamWorkflow):
         self.left = QStackedWidget()
         self.left.addWidget(self.chat_panel())
         self.left.addWidget(self.files_panel())
+        self.left.addWidget(self.search_panel())
+        self.left.addWidget(self.debug_panel())
         self.left.setMinimumWidth(280)
         self.center = QSplitter(Qt.Vertical)
         self.center.setHandleWidth(1)
@@ -159,14 +164,17 @@ class Window(QMainWindow, TeamWorkflow):
         self.statusBar().addWidget(self.mode)
         self.position = label("")
         self.statusBar().addPermanentWidget(self.position)
-        self.statusBar().addPermanentWidget(label("   Python "+sys.version.split()[0]+"      UTF-8    "))
-        self.load_project(self.root)
-        for f in ["inventory.py","report.py","test_report.py"]:
-            if (self.root/f).is_file():
-                self.open_file(self.root/f)
-        self.tabs.setCurrentIndex(1)
-        self.welcome()
+        self.analysis_label=button("Pyright",self.problems,"plain","Show problems")
+        self.python_label=button("Python",self.environments_dialog,"plain")
+        self.statusBar().addPermanentWidget(self.analysis_label)
+        self.statusBar().addPermanentWidget(self.python_label)
+        self.statusBar().addPermanentWidget(label("  UTF-8    "))
         if discover:
+            self.analysis=Language(self)
+        self.load_project(self.root)
+        self.restore()
+        if discover:
+            self.restart_analysis()
             self.refresh()
             self.timer = QTimer(self)
             self.timer.timeout.connect(self.refresh)
@@ -183,11 +191,18 @@ class Window(QMainWindow, TeamWorkflow):
             ("Edit",[(name.title(),key,lambda n=name:getattr(self.editor(),n)() if self.editor() else None)
                      for name,key in [("undo","Ctrl+Z"),("redo","Ctrl+Y"),("cut","Ctrl+X"),("copy","Ctrl+C"),("paste","Ctrl+V")]]
                     +[("Find","Ctrl+F",self.find),
+                      ("Search project","Ctrl+Shift+F",lambda:self.reveal(2)),
+                      ("Pyright completions","Ctrl+J",lambda:self.analysis.complete() if self.analysis else None),
                       ("Codex · Suggest completion","Ctrl+Space",lambda:self.assist.request()),
                       ("Codex · Correct line","Ctrl+.",lambda:self.assist.request(True))]),
             ("View",[("AutoPilot","Ctrl+L",lambda:self.show_left(0)),("Explorer","Ctrl+Shift+E",lambda:self.show_left(1)),
                      ("AI usage","Ctrl+U",lambda:self.toggle(self.right)),("Terminal","Ctrl+"+chr(96),lambda:self.toggle(self.console))]),
-            ("Run",[("Run Python","F5",self.run),("Run tests","Ctrl+F5",lambda:self.run(True)),("Stop","Shift+F5",self.proc.kill)])]:
+            ("Run",[("Run Python","F5",self.run),("Run tests","Ctrl+F5",lambda:self.run(True)),("Stop","Shift+F5",self.proc.kill),
+                    ("Debug / Continue","F6",self.debug),("Toggle breakpoint","F9",self.toggle_break),
+                    ("Step over","F10",lambda:self.resume("over")),("Step into","F11",lambda:self.resume("into")),
+                    ("Step out","Shift+F11",lambda:self.resume("out"))]),
+            ("Tools",[("Python environments and packages","Ctrl+Alt+P",self.environments_dialog),
+                     ("Problems","Ctrl+Shift+M",self.problems),("Chat history","Ctrl+Shift+H",self.history_dialog)])]:
             m = menu.addMenu(title)
             for name,key,fn in entries:
                 a = m.addAction(name)
@@ -198,7 +213,10 @@ class Window(QMainWindow, TeamWorkflow):
         self.assist_mode = combo("Codex · Manual","Auto suggest","Autocorrect")
         self.assist_mode.setMinimumWidth(150)
         self.assist_mode.setToolTip("Per-tab Codex assistance · Ctrl+Space to suggest · Ctrl+. to correct")
-        bar = row(label("   Chat-IDE  ","title"),menu,None,self.project,None,self.assist_mode,self.run_btn,
+        logo=QLabel()
+        logo.setPixmap(self.windowIcon().pixmap(32,32))
+        logo.setContentsMargins(10,0,0,0)
+        bar = row(logo,label("Chat-IDE  ","title"),menu,None,self.project,None,self.assist_mode,self.run_btn,
                   button("\ue713",self.settings,"icon","Connections and routing"))
         bar.setFixedHeight(47)
         return bar
@@ -207,7 +225,8 @@ class Window(QMainWindow, TeamWorkflow):
         bar = box(False,4,10)
         bar.setFixedWidth(54)
         for symbol,tip,fn in [("\ue8bd","AutoPilot",lambda:self.show_left(0)),
-                              ("\ue8a5","Files",lambda:self.show_left(1)),("\ue721","Find",self.find),
+                              ("\ue8a5","Files",lambda:self.show_left(1)),("\ue721","Project search",lambda:self.reveal(2)),
+                              ("\uebe8","Debugger",lambda:self.show_left(3)),
                               ("\ue756","Terminal",lambda:self.toggle(self.console)),
                               ("\ue9d2","AI usage",lambda:self.toggle(self.right))]:
             bar.layout().addWidget(button(symbol,fn,"icon",tip))
@@ -225,7 +244,7 @@ class Window(QMainWindow, TeamWorkflow):
     def chat_panel(self):
         w = box(False,14,10)
         add = w.layout().addWidget
-        add(row(label("AutoPilot","title"),None,button("＋",self.welcome,"","New conversation")))
+        add(row(label("AutoPilot","title"),None,button("History",self.history_dialog,"plain"),button("＋",self.welcome,"","New conversation")))
         add(line())
         self.chat = QTextBrowser()
         self.chat.setOpenLinks(False)
@@ -363,6 +382,8 @@ class Window(QMainWindow, TeamWorkflow):
         QMessageBox.warning(self,"Chat-IDE",str(text))
 
     def load_project(self,path):
+        self.scanner.stop()
+        self.results.clear()
         self.root = path.resolve()
         self.project.setText(self.root.name+"   ﹀")
         self.tree.setRootIndex(self.fs.setRootPath(str(self.root)))
@@ -372,9 +393,13 @@ class Window(QMainWindow, TeamWorkflow):
         if self.busy or self.pending or self.proc.state()!=QProcess.NotRunning:
             return self.warn("Finish the current task before changing projects.")
         path = QFileDialog.getExistingDirectory(self,"Open folder",str(self.root))
-        if path and self.close_all():
+        if path:
+            self.snapshot()
+            if not self.close_all():
+                return
             self.load_project(Path(path))
-            self.welcome()
+            self.restore()
+            self.restart_analysis()
             self.left.show()
             self.left.setCurrentIndex(1)
 
@@ -409,6 +434,8 @@ class Window(QMainWindow, TeamWorkflow):
     def add_file(self,path,data):
         e = Editor(path,data)
         self.assist.hook(e)
+        if self.analysis:
+            self.analysis.attach(e)
         self.tabs.addTab(e,path.name if path else "untitled.py")
         self.tabs.setCurrentWidget(e)
         e.document().modificationChanged.connect(lambda _:self.title(e))
@@ -442,6 +469,8 @@ class Window(QMainWindow, TeamWorkflow):
             self.warn(f.errorString())
             return False
         e.path = path
+        if self.analysis:
+            self.analysis.sync.start()
         e.document().setModified(False)
         self.title(e)
         return True
@@ -450,6 +479,8 @@ class Window(QMainWindow, TeamWorkflow):
         if i<0:
             return False
         e = self.tabs.widget(i)
+        if self.paused_editor==e:
+            return self.warn("Resume or stop debugging first.")
         if self.pending or (self.busy and (e==self.target or e in self.team_editors.values())):
             return self.warn("Finish or reject the current request first.")
         if e.document().isModified():
@@ -458,6 +489,8 @@ class Window(QMainWindow, TeamWorkflow):
             if choice==QMessageBox.Cancel or (choice==QMessageBox.Save and not self.save(e)):
                 return False
         self.tabs.removeTab(i)
+        if self.analysis:
+            self.analysis.sync.start()
         e.deleteLater()
         return True
 
@@ -476,9 +509,13 @@ class Window(QMainWindow, TeamWorkflow):
             return
         if self.pending:
             self.resolve(False)
+        self.snapshot()
+        self.unpause()
         if not self.close_all():
             ev.ignore()
             return
+        if self.analysis:
+            self.analysis.shutdown()
         self.proc.kill()
         self.proc.waitForFinished(1000)
         ev.accept()
@@ -494,12 +531,25 @@ class Window(QMainWindow, TeamWorkflow):
     def log(self,s):
         self.out.appendPlainText(s)
 
+    def process_error(self,error):
+        self.log(self.proc.errorString())
+        if error==QProcess.FailedToStart:
+            self.exited(-1)
+
     def output(self):
+        if self.debugging:
+            return self.debug_read(bytes(self.proc.readAllStandardOutput()).decode("utf8","replace"))
         self.out.moveCursor(QTextCursor.End)
         self.out.insertPlainText(bytes(self.proc.readAllStandardOutput()).decode("utf8","replace"))
         self.out.ensureCursorVisible()
 
     def exited(self,code,*args):
+        if self.debugging:
+            self.unpause()
+            self.debugging=False
+            self.debug_status.setText(f"Finished · exit code {code}")
+            if self.debug_buffer:
+                self.log(self.debug_buffer)
         self.log(f"Process exited with code {code}")
         self.run_btn.setText("▶  Run")
         self.cmd.setPlaceholderText("Run a command…")
@@ -511,7 +561,7 @@ class Window(QMainWindow, TeamWorkflow):
         self.proc.setWorkingDirectory(str(self.root))
         env = QProcessEnvironment.systemEnvironment()
         env.insert("PYTHONIOENCODING","utf-8")
-        env.insert("PATH",str(Path(sys.executable).parent)+";"+env.value("PATH"))
+        env.insert("PATH",str(self.python.parent)+";"+env.value("PATH"))
         self.proc.setProcessEnvironment(env)
         self.out.appendPlainText("")
         self.proc.start(program,args)
@@ -531,7 +581,7 @@ class Window(QMainWindow, TeamWorkflow):
             return
         args = ["-m","unittest","discover","-v"] if tests else [str(e.path)]
         self.log("> python "+" ".join(args))
-        self.start(str(Path(sys.executable).with_name("python.exe")) if sys.platform=="win32" else sys.executable,["-u"]+args)
+        self.start(str(self.python),["-u"]+args)
 
     def command(self):
         text = self.cmd.text()
@@ -620,6 +670,7 @@ class Window(QMainWindow, TeamWorkflow):
     def welcome(self):
         if self.busy or self.pending:
             return
+        self.archive_chat()
         self.chat.clear()
         self.history.clear()
         self.trace.clear()
@@ -646,6 +697,8 @@ class Window(QMainWindow, TeamWorkflow):
         self.assist.cancel()
         if self.busy or self.pending:
             return self.warn("Finish the current request first.")
+        if self.debugging:
+            return self.warn("Stop the debugger before asking AutoPilot to change code.")
         if mode=="Team":
             return self.team_start(task)
         e = self.editor()
@@ -668,8 +721,9 @@ class Window(QMainWindow, TeamWorkflow):
             e.setReadOnly(True)
         self.left.show()
         self.left.setCurrentIndex(0)
-        if not self.history:
+        if not self.has_chat:
             self.chat.clear()
+        self.has_chat=True
         self.chat.append("<p><b>You</b><br>"+html.escape(task)+"</p>")
         self.chat.append("<p><b>✓ &nbsp; Routed to "+kind+"</b><br><span style='color:#aaa'>"+html.escape(name)+"</span></p>")
         self.chat.append("")
@@ -796,6 +850,7 @@ class Window(QMainWindow, TeamWorkflow):
 
 def create():
     app = QApplication.instance() or QApplication(sys.argv)
+    app.setWindowIcon(QIcon(str(BASE/"chat-ide.ico")))
     app.setStyle("Fusion")
     app.setStyleSheet((BASE/"theme.qss").read_text(encoding="utf-8"))
     return app

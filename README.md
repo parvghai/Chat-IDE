@@ -1,12 +1,16 @@
 # Chat-IDE
 
-Chat-IDE is a Windows Python editor with local AI, optional ChatGPT review through Codex, and a multi-file repair loop. Version 0.3.0 adds inline suggestions and opt-in Python autocorrect. You can run Python without connecting any model.
+Chat-IDE is a Windows Python editor with local code intelligence, a graphical debugger, project environments, optional AI assistance and a multi-file repair loop. You can run Python without connecting any model.
 
 ## Install on Windows
 
+**Recommended for Windows 10/11 x64** · [Download the v0.4.0 installer](https://github.com/parvghai/Chat-IDE/releases/download/v0.4.0/Chat-IDE-v0.4.0-Setup-x64.exe). Close any running Chat-IDE windows before upgrading. Run Setup and open Chat-IDE from Start. The unsigned installer includes Python 3.14.11, Tkinter, Turtle, pip, Qt and a private Node runtime for Pyright. No separate Python or Node installation is needed for the editor. Windows may show a SmartScreen warning. Compare the published SHA-256 checksum before running.
+
+### Alternative source setup
+
 1. Install [64-bit Python 3.14](https://www.python.org/downloads/windows/) and enable the option to add Python to PATH.
 2. Download the Windows ZIP from [Releases](https://github.com/parvghai/Chat-IDE/releases/latest) and extract it to a writable folder.
-3. Run **setup.cmd** once. It creates a private virtual environment and installs PySide6 Essentials from PyPI. Internet access is required for setup.
+3. Run **setup.cmd** once. It creates a virtual environment and downloads PySide6 Essentials, Pyright and Node. This requires access to PyPI, npm and GitHub.
 4. Open **Chat-IDE.cmd**. The included inventory example is ready to run.
 
 ### Connect your models
@@ -29,7 +33,21 @@ Choose ChatGPT login with your own eligible account. Enable **Include ChatGPT** 
 - Ctrl+N creates a file. Type `#Prompt Write a Python function to count words` on its own line and press Enter. Accept changes in memory, undo with Ctrl+Z or save with Ctrl+S.
 - Ask uses the active file and recent chat. Edit proposes a full replacement for the active file. Start a new conversation with + to clear context. Keep files under 14,000 characters for AI use.
 - Ctrl+Shift+O opens a project folder. Ctrl+Shift+E toggles Explorer. Ctrl+L toggles AutoPilot and Ctrl+U toggles usage.
-- Each terminal command runs in a fresh Windows PowerShell process. Run and tests use the IDE's virtual environment. Commands and Python files execute with your Windows permissions. Run only trusted code.
+- Each terminal command runs in a fresh Windows PowerShell process. Run and tests use the selected Python interpreter. Commands and Python files execute with your Windows permissions. Run only trusted code.
+
+## Development tools in v0.4.0
+
+| Action | How to use it |
+|---|---|
+| Local IntelliSense | Type a dot or two identifier characters, or press Ctrl+J. Pyright runs locally without AI quota. |
+| Diagnostics | Hover over an underlined line or press Ctrl+Shift+M for issues in open tabs. Double-click to jump. |
+| Debugger | Click the gutter or press F9 on an executable line. F6 starts or continues, F10 steps over, F11 steps into and Shift+F11 steps out. Inspect variables and the call stack in the debugger panel. Shift+F5 stops. Save project files before debugging. |
+| Interpreter | Click Python in the status bar or press Ctrl+Alt+P. Choose a trusted Python executable per project. |
+| Virtual environments | Choose Create venv to make a new environment under the current project. Use the dropdown to switch back. |
+| Packages | Select an interpreter, then list, install, upgrade or remove packages. Use a project environment for local wheels and project dependencies. |
+| Search | Ctrl+Shift+F searches text files and open buffers in the project. Double-click a match. Skips hidden folders, common dependency and build folders, and files over 2 MB. Shows up to 1,000 matches. |
+| Sessions | Reopening restores the last folder, saved tabs, cursor positions, breakpoints, interpreter and panel widths. Save unsaved work before closing. |
+| Local chat history | Ctrl+Shift+H or History shows the current chat and up to 25 recent project transcripts, with an option to clear them. History is saved locally on project changes and normal exit. Restored transcripts do not enter new AI prompts automatically. |
 
 ## Codex suggestions and autocorrect
 
@@ -61,10 +79,10 @@ Inspect the diff and review notes in each tab before accepting or rejecting the 
 
 Select **Team**, enter a task and choose **ChatGPT plans and reviews · Local codes** with Qwen. Select source tabs, required Python dependencies and fixed unittest tabs named test_*.py. Choose **Test and repair existing code** to check current buffers first, or **Generate, test and correct** to start with planning and generation. **Review only** retains the original manual approval workflow and does not execute generated code.
 
-Automatic modes run the selected tests in fresh temporary copies using the IDE interpreter. Only use trusted projects. These copies run with your Windows account permissions and do not provide a security sandbox. No project data files or unselected modules are copied. The reviewer receives the selected sources, tests and a test output excerpt. The coder receives the review and a test output excerpt. Check the selection for sensitive information.
+Automatic modes run the selected tests in fresh temporary copies using the selected project interpreter. Only use trusted projects. These copies run with your Windows account permissions and do not provide a security sandbox. No project data files or unselected modules are copied. The reviewer receives the selected sources, tests and a test output excerpt. The coder receives the review and a test output excerpt. Check the selection for sensitive information.
 
 The default limit is two correction rounds after the first check. Pick one to three. Test failures or reviewer objections trigger another round. Only passing tests plus reviewer approval open the batch diff. Zero runnable tests, timeouts (30 seconds per run), quota blocks and exhausted attempts stop the job without applying edits. Each additional review uses subscription quota when ChatGPT is reviewing. The dialog shows the maximum request count.
 
 ## Tests
 
-Run `.venv\Scripts\python.exe -m unittest -v test_ide test_team test_correction test_assistance` for offline tests. The optional smoke.py runs local Ollama and writes preview.png. The two live check scripts explicitly use your own Codex quota and local Qwen on sample files. They are never run by setup or the launcher.
+Run `.venv\Scripts\python.exe -m unittest -v test_ide test_team test_correction test_assistance test_workspace` after setup. The separate runtime_check.py is for testing the installed Python with a Windows-only PATH using -I -B. The optional smoke.py runs local Ollama and writes preview.png. The two live check scripts explicitly use your own Codex quota and local Qwen on sample files. They are never run by setup or the launcher.

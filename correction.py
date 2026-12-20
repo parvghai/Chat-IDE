@@ -13,7 +13,7 @@ def is_test(path):
     return name.startswith("test_") or name.endswith("_test.py") or name=="test.py"
 
 
-def run_tests(snapshot,stop,timeout=30):
+def run_tests(snapshot,stop,timeout=30,interpreter=None):
     """Run trusted code in a disposable copy. This does not sandbox Python."""
     if stop.is_set():
         raise InterruptedError()
@@ -30,7 +30,7 @@ def run_tests(snapshot,stop,timeout=30):
                 tests.append(name)
         if not tests:
             raise ValueError("Select at least one test_*.py file.")
-        python = Path(sys.executable)
+        python = Path(interpreter or sys.executable)
         if python.name.lower()=="pythonw.exe":
             python = python.with_name("python.exe")
         env = {k:v for k,v in os.environ.items() if k.upper() in
@@ -71,7 +71,7 @@ sys.exit(0 if result.wasSuccessful() and result.testsRun>len(result.skipped) els
             return proc.returncode==0 and bool(re.search(r"Ran [1-9]\d* tests?",report)),report
 
 
-def repair(candidate,tests,limit,stop,notify,request,parse):
+def repair(candidate,tests,limit,stop,notify,request,parse,interpreter=None):
     if not 1<=limit<=3 or not tests or not candidate:
         raise ValueError("Select source and test files and a retry limit of 1–3.")
     current = dict(candidate)
@@ -80,7 +80,8 @@ def repair(candidate,tests,limit,stop,notify,request,parse):
             raise InterruptedError()
         label = f"Run {attempt+1}/{limit+1}"
         notify(("start","Tests",label,"Python unittest"))
-        passed,report = run_tests(current|tests,stop)
+        passed,report = (run_tests(current|tests,stop,interpreter=interpreter) if interpreter
+                         else run_tests(current|tests,stop))
         notify(("done" if passed else "failed","Tests",label,report[-1200:]))
         if stop.is_set():
             raise InterruptedError()

@@ -17,6 +17,7 @@ class Team:
     cloud_codes: bool = False
     retries: int = 0
     check_first: bool = False
+    interpreter: str = ""
 
     def model(self, stage):
         cloud = self.cloud and (self.cloud_codes == (stage in ("Code","Fix")))
@@ -125,7 +126,7 @@ def _run(team,task,files,stop,notify,stack):
             raise
 
     if team.check_first:
-        return repair(files,tests,team.retries,stop,notify,request,python_source)
+        return repair(files,tests,team.retries,stop,notify,request,python_source,team.interpreter)
 
     plan = request("Plan","","Give a concise implementation plan, one line per file. Specify shared names. No code.",files)
     notify(("done","Plan","",plan))
@@ -176,5 +177,5 @@ def _run(team,task,files,stop,notify,stack):
     if stop.is_set():
         raise InterruptedError()
     if team.retries:
-        return repair(proposed,tests,team.retries,stop,notify,request,python_source)
+        return repair(proposed,tests,team.retries,stop,notify,request,python_source,team.interpreter)
     return proposed,reviews
