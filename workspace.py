@@ -238,12 +238,15 @@ class Workspace:
         if not self.session_file or not self.in_project or self.standalone:
             return
         tabs=[]
+        active=0
         for i in range(self.tabs.count()):
             e=self.tabs.widget(i)
             if e.path and e.path.is_file():
+                if i<=self.tabs.currentIndex():
+                    active=len(tabs)
                 tabs.append([str(e.path),e.textCursor().position(),sorted(e.breaks)])
         state=self.sessions.setdefault(str(self.root),{})
-        state.update(tabs=tabs,active=self.tabs.currentIndex(),sizes=self.parts.sizes(),
+        state.update(tabs=tabs,active=active,sizes=self.parts.sizes(),
             python=str(self.python),environments=list(map(str,self.environments)),chats=self.transcripts,
             current=self.chat.toPlainText()[-60000:] if self.has_chat else "")
         self.write_session()

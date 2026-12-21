@@ -117,12 +117,15 @@ class Composer(QPlainTextEdit):
 class Window(QMainWindow, TeamWorkflow, Workspace):
     def __init__(self, discover=True, *, example=False):
         super().__init__()
-        self.setWindowTitle("Chat-IDE 0.5.0")
+        self.setWindowTitle("Chat-IDE "+ai.APP_VERSION)
         self.resize(1490,890)
         self.root = Path.home()
         self.init_workspace(discover)
         self.locals, self.cloud, self.history = [], [], []
         self.busy = self.checking = False
+        self.cloud_job = None
+        self.cloud_probe = None
+        self.closing = threading.Event()
         self.pending = self.job = None
         self.bus = Bus()
         self.login_stop = None
@@ -290,6 +293,7 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.allow = QCheckBox("Include ChatGPT")
         self.allow.setToolTip("Allow routing the active file and recent chat to signed-in Codex")
         self.allow.clicked.connect(self.consent)
+        self.allow.toggled.connect(self.cloud_permission_changed)
         add(row(self.allow,None,self.strategy))
         return w
 
@@ -317,7 +321,8 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.hint_text = label("")
         self.hint_text.setSizePolicy(QSizePolicy.Ignored,QSizePolicy.Preferred)
         self.hint_text.setTextInteractionFlags(Qt.TextSelectableByMouse)
-        self.hint = row(label("  Codex  →","dim"),self.hint_text,
+        self.hint_provider = label("","dim")
+        self.hint = row(self.hint_provider,self.hint_text,
                         button("Tab  Accept",lambda:self.assist.accept(),"primary"),
                         button("Esc  Dismiss",lambda:self.assist.cancel()))
         self.hint.layout().setStretch(1,1)
@@ -412,9 +417,13 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         if self.busy or self.pending or self.proc.state()!=QProcess.NotRunning:
             self.warn("Finish the current task before changing projects.")
             return False
-        self.snapshot()
         if not self.close_all():
             return False
+        # Reset undo history too, so Ctrl+Z cannot bring back a different project's input.
+        self.compose.setPlainText("")
+        self.cmd.setText("")
+        self.query.setText("")
+        self.assist.cancel()
         self.scanner.stop()
         if self.analysis:
             self.analysis.shutdown()
@@ -556,25 +565,38 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         if i<0:
             return False
         e = self.tabs.widget(i)
-        if self.paused_editor==e:
+        if not self.can_close(e):
+            return False
+        self.remove_editor(e)
+        return True
+
+    def can_close(self,e,exiting=False):
+        if not exiting and self.paused_editor==e:
             return self.warn("Resume or stop debugging first.")
         if self.pending or (self.busy and (e==self.target or e in self.team_editors.values())):
             return self.warn("Finish or reject the current request first.")
         if e.document().isModified():
-            choice = QMessageBox.question(self,"Save","Save changes to "+self.tabs.tabText(i)+"?",
+            choice = QMessageBox.question(self,"Save","Save changes to "+self.tabs.tabText(self.tabs.indexOf(e))+"?",
                         QMessageBox.Save|QMessageBox.Discard|QMessageBox.Cancel)
-            if choice==QMessageBox.Cancel or (choice==QMessageBox.Save and not self.save(e)):
-                return False
-        self.tabs.removeTab(i)
+            return choice==QMessageBox.Discard or (choice==QMessageBox.Save and self.save(e))
+        return True
+
+    def remove_editor(self,e):
+        self.tabs.removeTab(self.tabs.indexOf(e))
         if self.analysis:
             self.analysis.sync.start()
         e.deleteLater()
-        return True
 
-    def close_all(self):
-        while self.tabs.count():
-            if not self.close_tab(0):
-                return False
+    def close_all(self,exiting=False):
+        # Resolve every prompt before removing any tabs. Save As may add a path.
+        editors=self.all_editors()
+        if not all(self.can_close(e,exiting) for e in editors):
+            return False
+        if exiting:
+            self.unpause()
+        self.snapshot()
+        for e in editors:
+            self.remove_editor(e)
         return True
 
     def closeEvent(self,ev):
@@ -589,11 +611,14 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
             return
         if self.pending:
             self.resolve(False)
-        self.snapshot()
-        self.unpause()
-        if not self.close_all():
+        if not self.close_all(exiting=True):
             ev.ignore()
             return
+        self.closing.set()
+        if hasattr(self,"timer"):
+            self.timer.stop()
+        if self.cloud_probe:
+            self.cloud_probe.set()
         if self.analysis:
             self.analysis.shutdown()
         self.proc.kill()
@@ -720,7 +745,8 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
             except Exception as exc:
                 error = str(exc) if type(exc) is RuntimeError and not any(
                     key in str(exc).lower() for key in ("http","token","key","authurl")) else "Unable to connect. Retry sign-in."
-            self.bus.login_result.emit(error)
+            if not self.closing.is_set():
+                self.bus.login_result.emit(error)
         threading.Thread(target=worker,daemon=True).start()
 
     def login_finished(self,error):
@@ -736,6 +762,13 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
             self.login_btn.setText("Sign in with ChatGPT")
             return
         self.set_cloud(True)
+
+    def cloud_permission_changed(self,on):
+        if not on:
+            if self.cloud_job:
+                self.cloud_job.set()
+            if self.cloud_probe:
+                self.cloud_probe.set()
 
     def set_cloud(self,on):
         self.allow.setChecked(on)
@@ -759,22 +792,25 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.mode.setText("   ◉   Zero Extra Cost    ·    "+("ChatGPT enabled" if self.allow.isChecked() else "Local only"))
 
     def refresh(self):
-        if self.checking:
+        if self.checking or self.closing.is_set():
             return
         self.checking = True
         self.home.connections()
         enabled = self.allow.isChecked()
+        self.cloud_probe = probe_stop = threading.Event() if enabled else None
         def probe():
             names,cloud,limits,why,local_error = [],[],{},"",""
             try:
                 names = ai.models()
             except Exception:
                 local_error = "Start Ollama and refresh"
+            if self.closing.is_set():
+                return
             if not enabled:
                 self.bus.status.emit((names,[],{},"Off",local_error))
                 return
             try:
-                with ai.Codex() as client:
+                with ai.Codex(probe_stop) as client:
                     limits = client.limits()
                     if ai.eligible(limits):
                         cloud = client.catalog()
@@ -782,10 +818,13 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
                         why = "Paused · quota low or billing uncertain"
             except Exception as exc:
                 why = str(exc)[:100]
-            self.bus.status.emit((names,cloud,limits,why,local_error))
+            if not self.closing.is_set():
+                self.bus.status.emit((names,cloud,limits,why,local_error))
         threading.Thread(target=probe,daemon=True).start()
 
     def connections(self,result):
+        if self.closing.is_set():
+            return
         self.locals,self.cloud,limits,why,err = result
         self.checking = False
         if getattr(self,"refresh_again",False):
@@ -862,6 +901,7 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.job = task,mode,start,end
         self.busy = True
         self.stop = threading.Event()
+        self.cloud_job = self.stop if kind=="ChatGPT" else None
         if mode!="Ask":
             e.setReadOnly(True)
         self.left.show()
@@ -911,6 +951,7 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.totals.setText(f"■  Input   {a:,}      ▧  Output   {b:,}")
 
     def finish(self,result):
+        self.cloud_job = None
         counts,error,kind = result
         self.busy = False
         self.send.setText("➤")

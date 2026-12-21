@@ -1,5 +1,12 @@
 # Release history
 
+## v0.5.1 · Unreleased
+
+- Disconnect stops cloud-backed jobs before further requests. Local-only jobs can continue.
+- Codex now initializes its per-user folder on first use and reports the IDE version.
+- Ollama suggestions use structured output. The suggestion bar shows which provider responded.
+- Switching projects clears unsent prompts, commands and searches. Cancelling leaves tabs open, and saving during a switch includes the new file in the restored session.
+
 ## [v0.5.0](https://github.com/parvghai/Chat-IDE/releases/tag/v0.5.0)
 
 - Added a welcome screen with optional session restore, recent projects, pinning and Git cloning.

@@ -13,6 +13,7 @@ import urllib.request
 from urllib.parse import urlsplit
 
 HOST = "http://127.0.0.1:11434/api/"
+APP_VERSION = "0.5.1"
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
@@ -42,11 +43,17 @@ def models():
     return sorted(names, key=lambda x: ("coder" not in x.lower(), x))
 
 
-def ollama(name, prompt, emit, stop):
+def ollama(name, prompt, emit, stop, *, single_line=False):
     if name not in models():
         raise ValueError("Select an installed local model.")
     body = dict(model=name, messages=[dict(role="user", content=prompt)], stream=True,
                 options=dict(temperature=0.15, num_predict=2048, num_ctx=8192))
+    if single_line:
+        body["format"] = {
+            "type":"object", "required":["line"], "additionalProperties":False,
+            "properties":{"line":{"type":"string","maxLength":500}},
+        }
+        body["options"].update(temperature=0, num_predict=320)
     with local("chat", body, 180) as r:
         for line in r:
             if stop.is_set():
@@ -82,8 +89,15 @@ class Codex:
         self.seq = 0
 
     def __enter__(self):
+        if self.stop.is_set():
+            raise InterruptedError()
         env = codex_environment()
         binary = codex_exe()
+        # Codex requires an explicitly configured home to exist on first use.
+        try:
+            Path(env["CODEX_HOME"]).mkdir(mode=0o700,exist_ok=True)
+        except OSError as exc:
+            raise RuntimeError("Cannot create the Codex folder in your Windows profile.") from exc
         self.tmp = tempfile.TemporaryDirectory()
         self.proc = subprocess.Popen([binary, "app-server", "-c", 'model_provider="openai"',
                                       "-c", 'web_search="disabled"'],
@@ -91,7 +105,7 @@ class Codex:
                                      creationflags=HIDDEN, cwd=self.tmp.name, env=env, encoding="utf-8")
         threading.Thread(target=self.read, daemon=True).start()
         try:
-            self.call("initialize", {"clientInfo": {"name": "chat_ide", "version": "0.4.1"}})
+            self.call("initialize", {"clientInfo": {"name": "chat_ide", "version": APP_VERSION}})
             self.send({"method": "initialized"})
             return self
         except Exception:
@@ -114,7 +128,10 @@ class Codex:
             self.events.put(None)
 
     def send(self, msg):
-        self.proc.stdin.write(json.dumps(msg) + "\n")
+        payload=json.dumps(msg)+"\n"
+        if self.stop.is_set():
+            raise InterruptedError()
+        self.proc.stdin.write(payload)
         self.proc.stdin.flush()
 
     def event(self, deadline):
@@ -194,12 +211,16 @@ def eligible(limits):
 
 
 def chatgpt(name, prompt, emit, stop, session=None):
+    if stop.is_set():
+        raise InterruptedError()
     with (nullcontext(session) if session is not None else Codex(stop)) as client:
         if not eligible(client.limits()) or name not in client.catalog():
             raise RuntimeError("Subscription quota or model unavailable. Use local inference.")
         result = client.call("thread/start", dict(model=name, modelProvider="openai",
             ephemeral=True, sandbox="read-only", approvalPolicy="never",
             developerInstructions="Reply in text only. Never invoke tools or read files."))
+        if stop.is_set():
+            raise InterruptedError()
         client.call("turn/start", {"threadId": result["thread"]["id"], "input": [{"type":"text","text":prompt}]})
         deadline = time.monotonic() + 240
         tokens = (0, 0)

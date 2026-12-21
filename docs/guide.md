@@ -30,7 +30,7 @@ Compare all 64 hexadecimal characters, ignoring capitalization. If they differ, 
 
 For local AI, install [Ollama for Windows](https://ollama.com/download/windows), start it and run `ollama pull qwen2.5-coder:1.5b` in PowerShell, or install another compatible local coding model. Refresh the IDE connections after downloading. The release contains no model weights.
 
-Select **Sign in with ChatGPT** under AI usage. If you have an existing ChatGPT session in Codex, the IDE can reuse it. Otherwise complete sign-in in your browser and return to the IDE. Your available models and quota load automatically. Use **Disconnect** to disable cloud requests for this session. This leaves your local Codex login intact. Check your account billing settings before enabling cloud usage.
+Select **Sign in with ChatGPT** under AI usage. If you have an existing ChatGPT session in Codex, the IDE can reuse it. Otherwise complete sign-in in your browser and return to the IDE. Your available models and quota load automatically. Use **Disconnect** to disable cloud requests for this session. In v0.5.1 this also cancels cloud-backed jobs, including pending Team reviews. Already submitted requests can still count against quota. This leaves your local Codex login intact. Check your account billing settings before enabling cloud usage.
 
 The Windows installer bundles the native client. Source installations require a separate [Codex CLI](https://github.com/openai/codex) for cloud features. Never paste passwords, API keys, cookies or login codes into AutoPilot. No publisher credentials are provided. See [account and execution safety](../SECURITY.md).
 
@@ -39,7 +39,7 @@ The Windows installer bundles the native client. Source installations require a 
 - Choose **New Project** to create a folder and an empty main.py. You can open environment setup to create a virtual environment. **Open File** uses the file’s folder for commands without replacing the saved project session.
 - **Clone Repository** requires Git for Windows and a trusted HTTPS repository URL. Choose a parent folder where the destination does not exist.
 - **Create with AI** sends your description to the chosen model and opens a proposed main.py edit. Review it before accepting and saving. Team mode is available after you open more Python files.
-- Choose **File → Welcome** or Ctrl+Alt+Home to switch projects. Pin or remove recent entries without deleting any files. Enable **Restore last project on startup** to reopen a saved project directly.
+- Choose **File → Welcome** or Ctrl+Alt+Home to switch projects. Pin or remove recent entries without deleting any files. In v0.5.1, switching projects clears unsent prompts, commands and search text. Enable **Restore last project on startup** to reopen a saved project directly.
 - Open the inventory example from **File → Open Example Project**. F5 runs the active file. Ctrl+F5 runs unittest discovery on saved files in the project folder. Save other tabs first.
 - Ctrl+N creates a file. Type `#Prompt Write a Python function to count words` on its own line and press Enter. Accept changes in memory, undo with Ctrl+Z or save with Ctrl+S.
 - Ask uses the active file and recent chat. Edit proposes a full replacement for the active file. Start a new conversation with + to clear context. Keep files under 14,000 characters for AI use.
@@ -65,7 +65,7 @@ The Windows installer bundles the native client. Source installations require a 
 The toolbar starts in **Manual** mode. Select an installed Ollama model for local assistance. With **Auto**, assistance prefers an eligible Codex model when ChatGPT is enabled, otherwise it uses the first available local model.
 
 - Press **Ctrl+Space** at the end of a line to request a continuation or **Ctrl+.** to check the current line. **Tab** accepts a proposal and **Esc** dismisses it.
-- Choose **Auto suggest** or **Autocorrect** and confirm the provider for this Python tab. The toolbar shows Local, Codex or Paused. Hover for the model. Re-select a mode to change the approved provider.
+- Choose **Auto suggest** or **Autocorrect** and confirm the provider for this Python tab. The toolbar shows Local, Codex or Paused. In v0.5.1, the suggestion row also identifies the responding provider. Local line assistance requires an Ollama version with structured output support. Hover for the model. Re-select a mode to change the approved provider.
 - Automatic modes wait 1.8 seconds after typing. Codex checks are limited to one automatic request per 30 seconds. Nearby code goes to the approved provider. Codex uses subscription quota.
 - Autocorrect checks syntax errors on the current line. It can insert or delete one punctuation character when the file then compiles. Other proposals require confirmation. Press **Ctrl+Z** to undo.
 - Switching back to an approved tab restores its mode. New tabs start in Manual. Disconnecting revokes automatic Codex access. Approval never persists across restarts.

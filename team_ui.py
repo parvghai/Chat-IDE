@@ -153,6 +153,7 @@ class TeamWorkflow:
         self.target = None
         self.busy = True
         self.stop = threading.Event()
+        self.cloud_job = self.stop if team.cloud else None
         self.stages = {}
         self.allow.setEnabled(False)
         self.send.setText("■")
@@ -198,6 +199,9 @@ class TeamWorkflow:
             if not review_dialog(self,self.originals,proposed,reviews):
                 self.trace.setText("Rejected · No edits applied")
                 return
+            if self.stop.is_set():
+                self.trace.setText("Stopped · No edits applied")
+                return
             if any(e.toPlainText()!=self.originals[k] for k,e in self.team_editors.items()):
                 self.trace.setText("Buffers changed. No edits applied.")
                 return
@@ -209,6 +213,7 @@ class TeamWorkflow:
                     cur.insertText(proposed[name])
             self.trace.setText("Accepted · Save each modified tab with Ctrl+S")
         finally:
+            self.cloud_job = None
             for e in self.team_editors.values():
                 e.setReadOnly(False)
             self.team_editors = {}
