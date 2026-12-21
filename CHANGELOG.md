@@ -2,6 +2,10 @@
 
 ## [v0.5.1](https://github.com/parvghai/Chat-IDE/releases/tag/v0.5.1)
 
+- Tab accepts the selected Pyright completion or an inline AI suggestion. Autocorrect checks the current line when enabled and after typing or pasting.
+- The dark editor uses distinct colors for Python syntax.
+- AutoPilot can use selected reference files from another folder in Ask and Edit. ChatGPT asks before sharing these files.
+- Review detected dependencies before installing them in a project virtual environment. Setup is available after AI edits and before running, testing or debugging.
 - Disconnect stops cloud-backed jobs before further requests. Local-only jobs can continue.
 - Codex now initializes its per-user folder on first use and reports the IDE version.
 - Ollama suggestions use structured output. The suggestion bar shows which provider responded.
