@@ -127,11 +127,12 @@ class Assistance(QObject):
         saved=getattr(self.w.editor(),"assistance",None)
         if not saved:
             self.w.assist_status.clear()
+            self.w.assist_status.setToolTip("")
             return
         _,kind,name=saved
         active=name in (self.w.locals if kind=="Local" else self.w.cloud if self.w.allow.isChecked() else [])
         state=kind if active else "Paused"
-        self.w.assist_status.setText(state)
+        self.w.assist_status.setText(state+" · "+("Syntax" if saved[0]==2 else "Tab") if active else state)
         self.w.assist_status.setToolTip(f"{state} · {name}. Select a mode again to change models.")
 
     def models_ready(self):
@@ -199,7 +200,9 @@ class Assistance(QObject):
                     self.update_state()
             return
         kind,name=target
-        detail=("One punctuation fix can apply automatically when it resolves a syntax error. Ctrl+Z undoes it."
+        detail=("After a 1.8 second pause, Autocorrect checks syntax errors on the current line. "
+                "Only one punctuation change that fixes the syntax can apply automatically. "
+                "Ctrl+Z undoes it. Use Ctrl+. for typos and Tab to accept a suggestion."
                 if index==2 else "Press Tab to apply a suggestion.")
         usage=("Nearby lines go to ChatGPT using subscription quota, at most once per 30 seconds."
                if kind=="Codex" else "Nearby lines stay on this device with Ollama.")
@@ -212,9 +215,13 @@ class Assistance(QObject):
         self.restore_mode()
         if self.w.editor()==e:
             e.setFocus()
+            if answer==QMessageBox.Yes and index==2 and getattr(e,"assistance",None):
+                self.schedule(e)
 
     def schedule(self,e):
         if getattr(e,"assistance",None) and not self.waiting and e==self.w.editor() and not self.w.busy:
+            if self.mode.currentIndex()==2:
+                self.status("Autocorrect · Checking syntax after a pause…")
             self.timer.start(1800)
 
     def idle(self):
@@ -225,18 +232,18 @@ class Assistance(QObject):
             self.timer.start(500)
             return
         saved=getattr(e,"assistance",None)
+        if self.mode.currentIndex()==2:
+            issue=syntax_issue(e.toPlainText())
+            if not issue:
+                return self.status("Autocorrect · Syntax OK. Ctrl+. checks typos. Ctrl+Space suggests code.")
+            if issue[0]!=e.textCursor().blockNumber()+1:
+                return self.status(f"Autocorrect · First syntax error on line {issue[0]}. Select that line and press Ctrl+.")
         remaining=30-(time.monotonic()-self.last)
         if saved and saved[1]=="Codex" and remaining>0:
             self.timer.start(int(remaining*1000)+1)
             self.status(f"Codex · Next check in {int(remaining)+1}s")
             return
-        if self.mode.currentIndex()==2:
-            issue = syntax_issue(e.toPlainText())
-            if not issue or issue[0]!=e.textCursor().blockNumber()+1:
-                return
-            self.request(True,True)
-        else:
-            self.request(False,True)
+        self.request(self.mode.currentIndex()==2,True)
 
     def request(self,fix=False,automatic=False):
         w = self.w
@@ -254,6 +261,8 @@ class Assistance(QObject):
         if len(old)>500 or (automatic and not old.strip()):
             return
         self.cancel()
+        if w.analysis:
+            w.analysis.dismiss()
         e.setFocus()
         saved=getattr(e,"assistance",None) if automatic else None
         if automatic and (not saved or saved[0]!=self.mode.currentIndex() or self.waiting):
@@ -299,6 +308,8 @@ class Assistance(QObject):
         if not line:
             return self.status(error or kind+" · No change suggested")
         self.suggestion = e,line
+        if w.analysis:
+            w.analysis.dismiss()
         c = e.textCursor()
         if automatic and self.mode.currentIndex()==2 and e.hasFocus() and safe_fix(e.toPlainText(),c.blockNumber(),line):
             self.accept()

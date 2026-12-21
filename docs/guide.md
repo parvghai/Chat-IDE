@@ -46,11 +46,18 @@ The Windows installer bundles the native client. Source installations require a 
 - Ctrl+Shift+O opens a project folder. Ctrl+Shift+E toggles Explorer. Ctrl+L toggles AutoPilot and Ctrl+U toggles usage.
 - Each terminal command runs in a fresh Windows PowerShell process. Run and tests use the selected Python interpreter. Commands and Python files execute with your Windows permissions. Run only trusted code.
 
+## Project context and dependencies
+
+- In **Ask** or **Edit**, use **+ Project files** to include unopened files, including files in another folder. Change the context folder without switching the active project. Use `@src/helper.py` or `@"folder name/helper.py"` for one request. Paths are relative to the selected context folder. Only the active editor is changed by Edit.
+- Selected files may include unsaved edits. Review the selection before sharing with ChatGPT. The limit is eight files and 12,000 characters combined. Hidden, private and linked files are excluded. Avoid storing secrets in source files. Starting a new chat or changing projects resets the selection.
+- After an accepted AI change, or before Run, tests and debugging, the IDE checks project dependencies. Use **Tools → Install project dependencies** (Ctrl+Alt+I) to scan manually. Review the list and choose **Install and continue** to set up a project virtual environment and install PyPI wheels. Skip or cancel to avoid downloading packages. Install only in trusted projects.
+- Common imports and package names with version constraints in requirements.txt or project.dependencies in pyproject.toml are supported. Add unfamiliar import distributions to requirements.txt. Direct URLs, install options, environment markers and source-only distributions require manual review. Open the project as a folder for automatic setup.
+
 ## Development tools
 
 | Action | How to use it |
 |---|---|
-| Local IntelliSense | Type a dot or two identifier characters, or press Ctrl+J. Pyright runs locally without AI quota. |
+| Local IntelliSense | Type a dot or two identifier characters, or press Ctrl+J. Use the arrow keys to select a completion and Tab to insert it. Without a popup or AI suggestion, Tab indents. Pyright runs locally without AI quota. |
 | Diagnostics | Hover over an underlined line or press Ctrl+Shift+M for issues in open tabs. Double-click to jump. |
 | Debugger | Click the gutter or press F9 on an executable line. F6 starts or continues, F10 steps over, F11 steps into and Shift+F11 steps out. Inspect variables and the call stack in the debugger panel. Shift+F5 stops. Save project files before debugging. |
 | Interpreter | Click Python in the status bar or press Ctrl+Alt+P. Choose a trusted Python executable per project. |
@@ -67,7 +74,7 @@ The toolbar starts in **Manual** mode. Select an installed Ollama model for loca
 - Press **Ctrl+Space** at the end of a line to request a continuation or **Ctrl+.** to check the current line. **Tab** accepts a proposal and **Esc** dismisses it.
 - Choose **Auto suggest** or **Autocorrect** and confirm the provider for this Python tab. The toolbar shows Local, Codex or Paused. In v0.5.1, the suggestion row also identifies the responding provider. Local line assistance requires an Ollama version with structured output support. Hover for the model. Re-select a mode to change the approved provider.
 - Automatic modes wait 1.8 seconds after typing. Codex checks are limited to one automatic request per 30 seconds. Nearby code goes to the approved provider. Codex uses subscription quota.
-- Autocorrect checks syntax errors on the current line. It can insert or delete one punctuation character when the file then compiles. Other proposals require confirmation. Press **Ctrl+Z** to undo.
+- Autocorrect checks the current line when enabled and after typing or pasting. It checks syntax errors. Use Ctrl+. for misspellings such as prnit(42). It can insert or delete one punctuation character when the file then compiles. Other proposals require confirmation. Press **Ctrl+Z** to undo.
 - Switching back to an approved tab restores its mode. New tabs start in Manual. Disconnecting revokes automatic Codex access. Approval never persists across restarts.
 
 ## Connections

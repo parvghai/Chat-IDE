@@ -1,5 +1,6 @@
 """Project state, search, Python environments and graphical debug controls."""
 import json
+import project_tools
 import os
 from pathlib import Path
 import re
@@ -481,6 +482,8 @@ class Workspace:
         if self.proc.state()!=QProcess.NotRunning or not e or self.pending or self.busy:
             return self.statusBar().showMessage("Open a Python file and stop other tasks first.",5000)
         if (not e.path or e.document().isModified()) and not self.save(e):
+            return
+        if not project_tools.prepare(self,[e.path]):
             return
         self.reveal(3)
         self.debugging=True

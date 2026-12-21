@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 import re
 import shutil
-from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, QUrl, Qt, QStringListModel
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QTimer, QUrl, Qt, QStringListModel, QEvent
 from PySide6.QtWidgets import QCompleter
 from PySide6.QtGui import QTextCursor
 
@@ -24,6 +24,7 @@ class Language(QObject):
         self.popup.setCaseSensitivity(Qt.CaseInsensitive)
         self.model = QStringListModel(self)
         self.popup.setModel(self.model)
+        self.popup.popup().installEventFilter(self)
         self.popup.activated[str].connect(self.insert)
         self.serial = 0
         self.state = {}
@@ -118,13 +119,14 @@ class Language(QObject):
         elif self.pending and self.pending[0]==msg.get("id"):
             _,e,pos,rev = self.pending
             self.pending = None
-            if self.w.editor()!=e or not e.hasFocus() or e.textCursor().position()!=pos or e.document().revision()!=rev:
+            if self.w.editor()!=e or not e.hasFocus() or e.has_hint or e.isReadOnly() or e.textCursor().position()!=pos or e.document().revision()!=rev:
                 return
             data = msg.get("result") or []
             items = data.get("items",[]) if isinstance(data,dict) else data
             names = list(dict.fromkeys(i["label"] for i in items if i["label"].isidentifier()))
             self.model.setStringList(names)
             self.popup.setWidget(e)
+            e.installEventFilter(self)
             self.popup.setCompletionPrefix(self.prefix(e))
             if self.popup.completionCount():
                 rect = e.cursorRect()
@@ -174,7 +176,32 @@ class Language(QObject):
 
     def attach(self,e):
         e.textChanged.connect(self.sync.start)
+        e.cursorPositionChanged.connect(self.dismiss)
         e.typed.connect(lambda:self.typed(e))
+
+    def dismiss(self):
+        self.pending=None
+        self.suggest.stop()
+        self.popup.popup().hide()
+
+    def eventFilter(self,obj,event):
+        if (event.type()==QEvent.KeyPress and event.key()==Qt.Key_Tab
+                and event.modifiers()==Qt.NoModifier):
+            e=self.w.editor()
+            view=self.popup.popup()
+            if e and obj in (e,view) and self.popup.widget()==e and view.isVisible():
+                if e.has_hint:
+                    self.dismiss()
+                    self.w.assist.accept()
+                    return True
+                current=view.currentIndex()
+                name=current.data() if current.isValid() else self.popup.currentCompletion()
+                if name and not e.isReadOnly():
+                    self.dismiss()
+                    self.insert(name)
+                    e.setFocus()
+                    return True
+        return super().eventFilter(obj,event)
 
     def typed(self,e):
         if e==self.w.editor() and not e.has_hint:
@@ -200,8 +227,11 @@ class Language(QObject):
 
     def insert(self,name):
         e = self.w.editor()
-        if e and not e.isReadOnly() and self.popup.widget()==e:
+        if e and not e.isReadOnly() and self.popup.widget()==e and not e.has_hint:
             c = e.textCursor()
-            c.movePosition(QTextCursor.Left,QTextCursor.KeepAnchor,len(self.prefix(e)))
+            prefix=self.prefix(e)
+            if c.hasSelection() or not name.casefold().startswith(prefix.casefold()):
+                return
+            c.movePosition(QTextCursor.Left,QTextCursor.KeepAnchor,len(prefix))
             c.insertText(name)
             e.setTextCursor(c)

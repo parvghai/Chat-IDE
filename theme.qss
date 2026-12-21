@@ -14,12 +14,12 @@ QPushButton#icon:hover,QPushButton#icon:checked {background:#303030;border-left:
 QPushButton#plain {background:transparent;border:none;padding:5px}
 QPushButton#plain:hover {background:#333}
 QFrame#box,QPlainTextEdit#compose,QLineEdit {background:#202020;border:1px solid #444;border-radius:9px;padding:8px}
-QPlainTextEdit#code {font:12pt "Consolas";background:#131313;selection-background-color:#515151}
-QPlainTextEdit#term {font:11pt "Consolas";padding:6px}
+QPlainTextEdit#code {background:#1e1e1e;color:#d4d4d4;font:12pt "Consolas";background:#131313;selection-background-color:#264f78}
+QPlainTextEdit#term {background:#181818;font:11pt "Consolas";padding:6px}
 QTextBrowser {padding:2px;selection-background-color:#555}
 QTabWidget::pane {border-top:1px solid #404040}
 QTabBar::tab {background:#1d1d1d;border:1px solid #383838;border-bottom:none;color:#bfbfbf;padding:9px 13px;border-top-left-radius:7px;border-top-right-radius:7px}
-QTabBar::tab:selected {background:#262626;border-top:3px solid #e5e5e5;color:white}
+QTabBar::tab:selected {background:#1e1e1e;border-top:3px solid #3794ff;color:white}
 QProgressBar {background:#414141;max-height:9px;border-radius:4px}
 QProgressBar::chunk {background:#ddd;border-radius:4px}
 QScrollBar:vertical {width:9px;background:transparent}
@@ -40,3 +40,5 @@ QPushButton#recent {min-height:60px; padding:2px; border:none; background:transp
 QPushButton#launch:hover,QPushButton#recent:hover {background:#292929}
 QPushButton#generate {color:#111; background:#f6f6f6; font:600 14pt "Segoe UI"; min-height:42px}
 QPushButton#generate:hover {background:#ddd}
+QAbstractItemView {selection-background-color:#094771;selection-color:#ffffff}
+QProgressBar::chunk {background:#3794ff}

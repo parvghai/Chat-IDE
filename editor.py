@@ -1,3 +1,4 @@
+import keyword
 import re
 from PySide6.QtCore import Qt, QRect, Signal, QEvent
 from PySide6.QtGui import QColor, QFont, QPainter, QSyntaxHighlighter, QTextCharFormat, QTextCursor
@@ -5,16 +6,64 @@ from PySide6.QtWidgets import QPlainTextEdit, QWidget, QTextEdit, QToolTip
 
 
 class PythonColors(QSyntaxHighlighter):
-    def highlightBlock(self, text):
-        for m in re.finditer(r"""#.*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b(?:class|def|from|import|if|else|for|in|return|while|with|try|except|raise|as|yield|async|await|and|or|not|None|True|False)\b|\b\d+\b""", text):
-            fmt = QTextCharFormat()
-            if m[0][0] in "#'\"":
-                fmt.setForeground(QColor("#bdbdbd"))
-                fmt.setFontItalic(m[0].startswith("#"))
-            else:
-                fmt.setFontWeight(QFont.Weight.Bold)
-                fmt.setForeground(QColor("#ffffff"))
-            self.setFormat(m.start(), len(m[0]), fmt)
+    colors={"comment":"#6a9955","string":"#ce9178","number":"#b5cea8",
+            "control":"#c586c0","keyword":"#569cd6","type":"#4ec9b0",
+            "function":"#dcdcaa","name":"#9cdcfe","decorator":"#dcdcaa"}
+    tokens=re.compile(
+        r"(?P<comment>#.*)|(?P<string>(?i:\b(?:r|b|u|rb|br|fr|rf|f))?(?:\"\"\"|'{3}|\"(?:\\.|[^\"\\])*\"?|'(?:\\.|[^'\\])*'?))"
+        r"|(?P<number>\b(?:0[xX][\da-fA-F_]+|0[bB][01_]+|0[oO][0-7_]+|\d[\d_]*(?:\.\d*)?(?:[eE][+-]?\d+)?j?)\b)"
+        r"|(?P<decorator>@[a-zA-Z_]\w*)|(?P<name>\b[^\W\d]\w*)")
+    control=set("from import as if elif else for while return yield try except raise with break continue finally pass match case assert".split())
+
+    def highlightBlock(self,text):
+        self.setCurrentBlockState(0)
+        if len(text)>16000:
+            return
+        offsets=None
+        if any(ord(ch)>0xffff for ch in text):
+            offsets=[0]
+            for ch in text:
+                offsets.append(offsets[-1]+1+(ord(ch)>0xffff))
+        def paint(start,end,kind):
+            # Python indices count Unicode characters, Qt uses UTF-16 offsets.
+            if offsets:
+                start,end=offsets[start],offsets[end]
+            self.setFormat(start,end-start,QColor(self.colors[kind]))
+        pos=0
+        state=self.previousBlockState()
+        quotes=("",'"'*3,"'"*3)
+        if state in (1,2):
+            end=text.find(quotes[state])
+            if end<0:
+                paint(0,len(text),"string")
+                self.setCurrentBlockState(state)
+                return
+            pos=end+3
+            paint(0,pos,"string")
+        previous=""
+        while match:=self.tokens.search(text,pos):
+            word=match[0]
+            kind=match.lastgroup
+            pos=match.end()
+            if kind=="string" and word.endswith(quotes[1:]):
+                state=quotes.index(word[-3:])
+                end=text.find(quotes[state],pos)
+                if end<0:
+                    pos=len(text)
+                    self.setCurrentBlockState(state)
+                else:
+                    pos=end+3
+            elif kind=="name":
+                if word in self.control:
+                    kind="control"
+                elif keyword.iskeyword(word) or word in ("self","cls"):
+                    kind="keyword"
+                elif previous=="class" or word in ("int","float","list","set","dict","tuple","str","bool","bytes","object"):
+                    kind="type"
+                elif previous=="def" or text.startswith("(",pos):
+                    kind="function"
+            paint(match.start(),pos,kind)
+            previous=word
 
 
 class Gutter(QWidget):
@@ -34,7 +83,7 @@ class Gutter(QWidget):
                 break
             n = b.blockNumber()+1
             if n in e.breaks:
-                p.setBrush(QColor("#e6e6e6"))
+                p.setBrush(QColor("#e45a50"))
                 p.drawEllipse(3,y+4,10,10)
             if n==e.paused:
                 p.drawText(14,y+e.fontMetrics().ascent(),"▶")
@@ -117,7 +166,7 @@ class Editor(QPlainTextEdit):
         s = QTextEdit.ExtraSelection()
         s.cursor = self.textCursor()
         s.cursor.clearSelection()
-        s.format.setBackground(QColor("#1d1d1d"))
+        s.format.setBackground(QColor("#282828"))
         s.format.setProperty(s.format.Property.FullWidthSelection, True)
         self.setExtraSelections([s,*self.marks])
 
@@ -126,10 +175,15 @@ class Editor(QPlainTextEdit):
         if self.ghost:
             p = QPainter(self.viewport())
             p.setFont(self.font())
-            p.setPen(QColor("#939393"))
+            p.setPen(QColor("#969696"))
             rect = self.cursorRect()
             p.drawText(rect.left()+1,rect.top()+self.fontMetrics().ascent(),self.ghost)
             p.end()
+
+    def insertFromMimeData(self,source):
+        super().insertFromMimeData(source)
+        if not self.isReadOnly() and source.hasText():
+            self.typed.emit()
 
     def keyPressEvent(self, ev):
         if not self.isReadOnly():
@@ -153,6 +207,7 @@ class Editor(QPlainTextEdit):
                 self.insertPlainText("\n"+re.match(r"\s*",before)[0]+("    " if before.rstrip().endswith(":") else ""))
                 return
         super().keyPressEvent(ev)
-        if not self.isReadOnly() and ev.text() and ev.text().isprintable() and not ev.modifiers() & (Qt.ControlModifier|Qt.AltModifier):
+        if not self.isReadOnly() and not ev.modifiers() & (Qt.ControlModifier|Qt.AltModifier) and (
+                ev.key() in (Qt.Key_Backspace,Qt.Key_Delete) or (ev.text() and ev.text().isprintable())):
             self.typed.emit()
 

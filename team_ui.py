@@ -2,6 +2,7 @@
 import difflib
 import html
 import threading
+import project_tools
 from dataclasses import replace
 from PySide6.QtWidgets import (QDialog,QVBoxLayout,QLabel,QComboBox,QListWidget,QListWidgetItem,
     QDialogButtonBox,QPlainTextEdit,QTabWidget,QSpinBox,QHBoxLayout)
@@ -212,6 +213,7 @@ class TeamWorkflow:
                     cur.select(QTextCursor.Document)
                     cur.insertText(proposed[name])
             self.trace.setText("Accepted · Save each modified tab with Ctrl+S")
+            project_tools.after_edit(self,[self.team_editors[name] for name in proposed])
         finally:
             self.cloud_job = None
             for e in self.team_editors.values():
