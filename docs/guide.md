@@ -6,15 +6,15 @@ Chat-IDE is a Windows Python editor with local code intelligence, a graphical de
 
 ## Install on Windows
 
-**Recommended for Windows 10/11 x64** · [Download the v0.5.0 installer](https://github.com/parvghai/Chat-IDE/releases/download/v0.5.0/Chat-IDE-v0.5.0-Setup-x64.exe). Close any running Chat-IDE windows before upgrading. Run Setup and open Chat-IDE from Start. The unsigned installer includes Python 3.14.11, Tkinter, Turtle, pip, Qt, a private Node runtime for Pyright and native Codex 0.170.0. No separate Python, Node.js or Codex installation is required. Windows may show a SmartScreen warning. Compare the published SHA-256 checksum before running.
+**Recommended for Windows 10/11 x64** · [Download the v0.5.1 installer](https://github.com/parvghai/Chat-IDE/releases/download/v0.5.1/Chat-IDE-v0.5.1-Setup-x64.exe). Close any running Chat-IDE windows before upgrading. Run Setup and open Chat-IDE from Start. The unsigned installer includes Python 3.14.11, Tkinter, Turtle, pip, Qt, a private Node runtime for Pyright and native Codex 0.170.0. No separate Python, Node.js or Codex installation is required. Windows may show a SmartScreen warning. Compare the published SHA-256 checksum before running.
 
 ### Verify the installer
 
-Download the [checksum file](https://github.com/parvghai/Chat-IDE/releases/download/v0.5.0/Chat-IDE-v0.5.0-Setup-x64.exe.sha256) alongside the installer. In PowerShell, open the download folder and run
+Download the [checksum file](https://github.com/parvghai/Chat-IDE/releases/download/v0.5.1/Chat-IDE-v0.5.1-Setup-x64.exe.sha256) alongside the installer. In PowerShell, open the download folder and run
 
 ```powershell
-Get-FileHash .\Chat-IDE-v0.5.0-Setup-x64.exe -Algorithm SHA256
-Get-Content .\Chat-IDE-v0.5.0-Setup-x64.exe.sha256
+Get-FileHash .\Chat-IDE-v0.5.1-Setup-x64.exe -Algorithm SHA256
+Get-Content .\Chat-IDE-v0.5.1-Setup-x64.exe.sha256
 ```
 
 Compare all 64 hexadecimal characters, ignoring capitalization. If they differ, stop and download both files again from the same GitHub release. The checksum verifies file integrity. The installer has no publisher signature.
@@ -22,7 +22,7 @@ Compare all 64 hexadecimal characters, ignoring capitalization. If they differ, 
 ### Alternative source setup
 
 1. Install [64-bit Python 3.14](https://www.python.org/downloads/windows/) and enable the option to add Python to PATH.
-2. Download `Chat-IDE-v0.5.0-Windows.zip` from [Releases](https://github.com/parvghai/Chat-IDE/releases/latest) and extract it to a writable folder.
+2. Download `Chat-IDE-v0.5.1-Windows.zip` from [Releases](https://github.com/parvghai/Chat-IDE/releases/latest) and extract it to a writable folder.
 3. Run **setup.cmd** once. It creates a virtual environment and downloads PySide6 Essentials, Pyright and Node. This requires access to PyPI, npm and GitHub.
 4. Open **Chat-IDE.cmd**. The welcome screen opens before any project.
 

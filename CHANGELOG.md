@@ -1,6 +1,6 @@
 # Release history
 
-## v0.5.1 · Unreleased
+## [v0.5.1](https://github.com/parvghai/Chat-IDE/releases/tag/v0.5.1)
 
 - Disconnect stops cloud-backed jobs before further requests. Local-only jobs can continue.
 - Codex now initializes its per-user folder on first use and reports the IDE version.

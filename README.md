@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/parvghai/Chat-IDE/releases/download/v0.5.0/Chat-IDE-v0.5.0-Setup-x64.exe"><strong>Download for Windows 10/11 x64</strong></a> ·
+  <a href="https://github.com/parvghai/Chat-IDE/releases/download/v0.5.1/Chat-IDE-v0.5.1-Setup-x64.exe"><strong>Download for Windows 10/11 x64</strong></a> ·
   <a href="docs/guide.md">User guide</a> ·
   <a href="CHANGELOG.md">Release history</a> ·
   <a href="ROADMAP.md">Roadmap</a>
@@ -19,7 +19,7 @@
 
 ## Get started
 
-1. Download the **v0.5.0** installer above. It is unsigned. [Verify its SHA-256 checksum](docs/guide.md#verify-the-installer) before running Setup.
+1. Download the **v0.5.1** installer above. It is unsigned. [Verify its SHA-256 checksum](docs/guide.md#verify-the-installer) before running Setup.
 2. Launch **Chat-IDE** from Start. Python, Tkinter, Turtle, Pyright, Node.js and Codex are included.
 3. Choose **New Project** to start with an empty `main.py`, or **Open Folder** to work on an existing project. **Clone Repository** accepts HTTPS URLs and requires Git for Windows.
 4. Pin projects you use often. To pick up where you left off, enable **Restore last project on startup**. Return to the welcome screen with **Ctrl+Alt+Home**.
