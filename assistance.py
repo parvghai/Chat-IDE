@@ -1,4 +1,4 @@
-"""Per-tab, opt-in Codex line assistance. No file writes or code execution."""
+"""Per-tab, opt-in local or Codex line assistance. No file writes or code execution."""
 import json
 import threading
 import time
@@ -79,11 +79,12 @@ class Assistance(QObject):
         self.current = None
         self.last = -100.
         self.suggestion = None
+        self.waiting = None
         self.mode = window.assist_mode
         self.mode.activated.connect(self.choose)
-        window.tabs.currentChanged.connect(self.reset)
+        window.tabs.currentChanged.connect(self.restore_mode)
         window.allow.toggled.connect(self.reset)
-        window.models.activated.connect(self.cancel)
+        window.models.activated.connect(self.restore_mode)
 
     def hook(self,e):
         e.typed.connect(lambda:self.schedule(e))
@@ -94,8 +95,52 @@ class Assistance(QObject):
         e.acceptLine.connect(self.accept)
 
     def reset(self,*args):
+        for i in range(self.w.tabs.count()):
+            e=self.w.tabs.widget(i)
+            if getattr(e,"assistance",None) and e.assistance[1]=="Codex":
+                e.assistance=None
+        self.restore_mode()
+
+    def restore_mode(self,*args):
         self.cancel()
-        self.mode.setCurrentIndex(0)
+        if self.waiting and self.waiting[0] is not self.w.editor():
+            self.waiting=None
+        saved=getattr(self.w.editor(),"assistance",None)
+        self.mode.setCurrentIndex(saved[0] if saved else 0)
+        self.update_state()
+
+    def update_state(self):
+        if self.waiting:
+            self.w.assist_status.setText("Connecting…")
+            return
+        saved=getattr(self.w.editor(),"assistance",None)
+        if not saved:
+            self.w.assist_status.clear()
+            return
+        _,kind,name=saved
+        active=name in (self.w.locals if kind=="Local" else self.w.cloud if self.w.allow.isChecked() else [])
+        state=kind if active else "Paused"
+        self.w.assist_status.setText(state)
+        self.w.assist_status.setToolTip(f"{state} · {name}. Select a mode again to change models.")
+
+    def models_ready(self):
+        if self.waiting and not self.w.login_stop and not self.w.checking:
+            editor,index=self.waiting
+            self.waiting=None
+            if editor is self.w.editor() and not self.w.busy and not self.w.pending:
+                self.choose(index)
+        self.update_state()
+
+    def target(self):
+        w=self.w
+        selected=w.models.currentText()
+        if selected in w.locals:
+            return "Local",selected
+        if w.allow.isChecked() and w.cloud:
+            return "Codex",selected if selected in w.cloud else w.cloud[0]
+        if w.locals:
+            return "Local",w.locals[0]
+        return None
 
     def cancel(self,*args):
         self.timer.stop()
@@ -112,37 +157,67 @@ class Assistance(QObject):
     def status(self,text):
         self.w.statusBar().showMessage(text,6000)
 
-    def available(self):
-        if not self.w.allow.isChecked() or not self.w.cloud:
-            self.status("Enable Include ChatGPT and wait for an eligible Codex model.")
-            return False
-        return True
-
     def choose(self,index):
         self.cancel()
-        e = self.w.editor()
+        self.waiting=None
+        e=self.w.editor()
         if not index:
+            if e:
+                e.assistance=None
+            self.restore_mode()
             return
-        if not e or e.isReadOnly() or (e.path and e.path.suffix.lower()!=".py") or not self.available():
-            self.mode.setCurrentIndex(0)
+        if not e or e.isReadOnly() or (e.path and e.path.suffix.lower()!=".py"):
+            self.restore_mode()
+            self.w.warn("Open an editable Python file to use automatic assistance.")
             return
-        detail = ("It can apply one punctuation change that resolves a syntax error. Ctrl+Z undoes it."
-                  if index==2 else "Suggestions require Tab to apply.")
-        if QMessageBox.question(self.w,"Enable Codex for this tab?",
-             "When typing pauses, nearby lines from this tab will go to ChatGPT using included quota. "
-             "Up to one automatic request per 30 seconds. Switching tabs turns this off.\n\n"+detail,
-             QMessageBox.Yes|QMessageBox.No,QMessageBox.No)!=QMessageBox.Yes:
-            self.mode.setCurrentIndex(0)
+        target=self.target()
+        if not target:
+            self.restore_mode()
+            self.w.right.show()
+            if self.w.checking or self.w.login_stop:
+                self.waiting=e,index
+                self.update_state()
+            elif self.w.allow.isChecked():
+                self.w.warn("No eligible model. Check quota in AI usage or start Ollama.")
+            elif QMessageBox.question(self.w,"Connect a model",
+                    "Start Ollama with a local model or sign in with ChatGPT. Sign in now?",
+                    QMessageBox.Yes|QMessageBox.No,QMessageBox.No)==QMessageBox.Yes:
+                self.w.connect_chatgpt()
+                if self.w.login_stop:
+                    self.waiting=e,index
+                    self.update_state()
+            return
+        kind,name=target
+        detail=("One punctuation fix can apply automatically when it resolves a syntax error. Ctrl+Z undoes it."
+                if index==2 else "Press Tab to apply a suggestion.")
+        usage=("Nearby lines go to ChatGPT using subscription quota, at most once per 30 seconds."
+               if kind=="Codex" else "Nearby lines stay on this device with Ollama.")
+        answer=QMessageBox.question(self.w,"Enable "+self.mode.itemText(index)+" for this tab?",
+            f"{kind} · {name}\n{usage}\n\n{detail}",
+            QMessageBox.Yes|QMessageBox.No,QMessageBox.No)
+        if answer==QMessageBox.Yes and self.w.editor()==e and self.target()==target:
+            e.assistance=(index,kind,name)
+            self.status(f"{self.mode.itemText(index)} active · {kind} · {name}")
+        self.restore_mode()
+        if self.w.editor()==e:
+            e.setFocus()
 
     def schedule(self,e):
-        if self.mode.currentIndex() and e==self.w.editor() and not self.w.busy:
+        if getattr(e,"assistance",None) and not self.waiting and e==self.w.editor() and not self.w.busy:
             self.timer.start(1800)
 
     def idle(self):
         e = self.w.editor()
         if not e or not e.hasFocus() or not self.mode.currentIndex():
             return
-        if self.current or time.monotonic()-self.last<30:
+        if self.current:
+            self.timer.start(500)
+            return
+        saved=getattr(e,"assistance",None)
+        remaining=30-(time.monotonic()-self.last)
+        if saved and saved[1]=="Codex" and remaining>0:
+            self.timer.start(int(remaining*1000)+1)
+            self.status(f"Codex · Next check in {int(remaining)+1}s")
             return
         if self.mode.currentIndex()==2:
             issue = syntax_issue(e.toPlainText())
@@ -155,7 +230,7 @@ class Assistance(QObject):
     def request(self,fix=False,automatic=False):
         w = self.w
         e = w.editor()
-        if not e or e.isReadOnly() or w.busy or w.pending or not self.available():
+        if not e or e.isReadOnly() or w.busy or w.pending:
             return
         if self.current:
             return self.status("Wait for the current suggestion to finish.")
@@ -169,40 +244,48 @@ class Assistance(QObject):
             return
         self.cancel()
         e.setFocus()
-        self.last = time.monotonic()
-        model = w.models.currentText()
-        if model not in w.cloud:
-            model = w.cloud[0]
+        saved=getattr(e,"assistance",None) if automatic else None
+        if automatic and (not saved or saved[0]!=self.mode.currentIndex() or self.waiting):
+            return
+        target=saved[1:] if saved else self.target()
+        if not target:
+            return self.status("Connect Ollama or ChatGPT in AI usage.")
+        kind,model=target
+        if model not in (w.locals if kind=="Local" else w.cloud if w.allow.isChecked() else []):
+            return self.status("Assistance paused. Reconnect or select another model.")
+        if kind=="Codex":
+            self.last=time.monotonic()
         prompt = prompt_for(e.toPlainText(),cursor.blockNumber(),fix)
         self.current = stop = threading.Event()
-        self.status("Codex · Checking line…" if fix else "Codex · Completing line…")
+        self.status(kind+(" · Checking line…" if fix else " · Completing line…"))
         def worker():
             chunks,counts,error = [],None,None
             try:
-                counts = ai.chatgpt(model,prompt,chunks.append,stop)
+                provider=ai.ollama if kind=="Local" else ai.chatgpt
+                counts = provider(model,prompt,chunks.append,stop)
                 line = parse_line("".join(chunks),old,fix)
             except Exception as exc:
                 line,error = None,str(exc) or "Cancelled"
-            self.ready.emit((stop,line,counts,error,automatic))
+            self.ready.emit((stop,line,counts,error,automatic,kind))
         threading.Thread(target=worker,daemon=True).start()
 
     def finish(self,result):
-        stop,line,counts,error,automatic = result
+        stop,line,counts,error,automatic,kind = result
         w = self.w
         self.current = None
         if counts:
             w.add_usage(counts)
             w.refresh()
         e = w.editor()
-        if stop.is_set() or not w.allow.isChecked() or not e or e.isReadOnly() or w.pending or w.busy:
+        if stop.is_set() or (kind=="Codex" and not w.allow.isChecked()) or not e or e.isReadOnly() or w.pending or w.busy:
             return
         if not line:
-            return self.status(error or "Codex · No change suggested")
+            return self.status(error or kind+" · No change suggested")
         self.suggestion = e,line
         c = e.textCursor()
         if automatic and self.mode.currentIndex()==2 and e.hasFocus() and safe_fix(e.toPlainText(),c.blockNumber(),line):
             self.accept()
-            return self.status("Codex corrected punctuation · Ctrl+Z to undo")
+            return self.status(kind+" corrected punctuation · Ctrl+Z to undo")
         old = c.block().text()
         e.has_hint = True
         e.ghost = line[len(old):] if line.startswith(old) and c.atBlockEnd() else ""

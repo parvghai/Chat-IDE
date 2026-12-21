@@ -52,7 +52,7 @@ class Tests(unittest.TestCase):
             ai.route("gpt","Quality","hello",["qwen"],[])
 
     def test_edit(self):
-        w = Window(False)
+        w = Window(False,example=True)
         w.warn = lambda e:self.fail(str(e))
         w.locals = ["fake"]
         self.assertFalse(w.allow.isChecked())

@@ -210,21 +210,32 @@ class Workspace:
         self.analysis=None
         self.session_file=None
         self.sessions={}
+        self.last_root=""
+        self.recent=[]
+        self.pins=[]
+        self.resume_last=False
+        self.in_project=False
         self.transcripts=[]
         self.session_enabled=enabled and not os.getenv("CHAT_IDE_TEMP_SESSION")
         if self.session_enabled:
             self.session_file=Path(QStandardPaths.writableLocation(QStandardPaths.GenericDataLocation))/"Chat-IDE"/"workspace-v1.json"
             try:
                 data=json.loads(self.session_file.read_text(encoding="utf-8"))
-                self.sessions=data["projects"]
-                last=Path(data["root"])
-                if last.is_absolute() and last.is_dir():
-                    self.root=last
+                projects=data["projects"]
+                if not isinstance(projects,dict):
+                    return
+                self.sessions={k:v for k,v in projects.items() if isinstance(v,dict)}
+                self.last_root=str(data.get("root",""))
+                ordered=data.get("recent",[self.last_root,*reversed(self.sessions)])
+                self.recent=list(dict.fromkeys(k for k in ordered if isinstance(k,str)
+                    and k in self.sessions and Path(k).is_absolute() and Path(k)!=BASE/"inventory-app"))
+                self.pins=[k for k in data.get("pins",[]) if k in self.recent]
+                self.resume_last=data.get("resume_last") is True
             except (OSError,ValueError,TypeError,KeyError):
                 pass
 
     def snapshot(self):
-        if not self.session_file:
+        if not self.session_file or not self.in_project or self.standalone:
             return
         tabs=[]
         for i in range(self.tabs.count()):
@@ -242,7 +253,8 @@ class Workspace:
             return
         try:
             self.session_file.parent.mkdir(exist_ok=True,parents=True)
-            data=json.dumps(dict(projects=self.sessions,root=str(self.root)),ensure_ascii=False).encode()
+            data=json.dumps(dict(projects=self.sessions,root=self.last_root,
+                recent=self.recent,pins=self.pins,resume_last=self.resume_last),ensure_ascii=False).encode()
             f=QSaveFile(str(self.session_file))
             if not f.open(QIODevice.WriteOnly) or f.write(data)!=len(data) or not f.commit():
                 raise OSError(f.errorString())

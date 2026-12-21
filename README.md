@@ -17,7 +17,11 @@
 
 ![Chat-IDE running the inventory example with the Python editor, test output and AI usage panel visible](docs/images/workspace.png)
 
-## Run your first project
+## v0.5.0 preview
+
+Source builds open a grayscale welcome screen. Start a new project, open a file or folder, clone an HTTPS repository, or generate a reviewed Python starter with an available model. Use **File → Open Example Project** for the inventory demo. Automatic assistance supports local Ollama and optional Codex with per-tab consent. [Read the guide](docs/guide.md).
+
+## Run your first project with the published installer
 
 1. Download the **v0.4.1** installer above. It is unsigned. [Verify its SHA-256 checksum](docs/guide.md#verify-the-installer) before running Setup.
 2. Launch **Chat-IDE** from Start. Python, Tkinter, Turtle, Pyright, Node.js and Codex are included.

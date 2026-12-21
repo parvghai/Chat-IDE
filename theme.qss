@@ -35,3 +35,8 @@ QTreeView::item {height:28px}
 QStatusBar {border-top:1px solid #333}
 QFrame#line {background:#393939}
 QToolTip {color:white;background:#202020;padding:4px}
+QPushButton#launch {text-align:left; padding-left:53px; min-height:32px; border:none; background:transparent; font:14pt "Segoe UI"}
+QPushButton#recent {min-height:60px; padding:2px; border:none; background:transparent}
+QPushButton#launch:hover,QPushButton#recent:hover {background:#292929}
+QPushButton#generate {color:#111; background:#f6f6f6; font:600 14pt "Segoe UI"; min-height:42px}
+QPushButton#generate:hover {background:#ddd}

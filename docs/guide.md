@@ -24,7 +24,7 @@ Compare all 64 hexadecimal characters, ignoring capitalization. If they differ, 
 1. Install [64-bit Python 3.14](https://www.python.org/downloads/windows/) and enable the option to add Python to PATH.
 2. Download the Windows ZIP from [Releases](https://github.com/parvghai/Chat-IDE/releases/latest) and extract it to a writable folder.
 3. Run **setup.cmd** once. It creates a virtual environment and downloads PySide6 Essentials, Pyright and Node. This requires access to PyPI, npm and GitHub.
-4. Open **Chat-IDE.cmd**. The included inventory example is ready to run.
+4. Open **Chat-IDE.cmd**. The welcome screen opens before any project.
 
 ### Connect your models
 
@@ -36,7 +36,11 @@ The Windows installer bundles the native client. Source installations require a 
 
 ## A first session
 
-- Open the included inventory example. F5 runs the active file. Ctrl+F5 runs unittest discovery on saved files in the project folder. Save other tabs first.
+- Choose **New Project** to create a folder and an empty main.py. You can open environment setup to create a virtual environment. **Open File** uses the file’s folder for commands without replacing the saved project session.
+- **Clone Repository** requires Git for Windows and a trusted HTTPS repository URL. Choose a parent folder where the destination does not exist.
+- **Create with AI** sends your description to the chosen model and opens a proposed main.py edit. Review it before accepting and saving. Team mode is available after you open more Python files.
+- Choose **File → Welcome** or Ctrl+Alt+Home to switch projects. Pin or remove recent entries without deleting any files. Enable **Restore last project on startup** to reopen a saved project directly.
+- Open the inventory example from **File → Open Example Project**. F5 runs the active file. Ctrl+F5 runs unittest discovery on saved files in the project folder. Save other tabs first.
 - Ctrl+N creates a file. Type `#Prompt Write a Python function to count words` on its own line and press Enter. Accept changes in memory, undo with Ctrl+Z or save with Ctrl+S.
 - Ask uses the active file and recent chat. Edit proposes a full replacement for the active file. Start a new conversation with + to clear context. Keep files under 14,000 characters for AI use.
 - Ctrl+Shift+O opens a project folder. Ctrl+Shift+E toggles Explorer. Ctrl+L toggles AutoPilot and Ctrl+U toggles usage.
@@ -53,16 +57,18 @@ The Windows installer bundles the native client. Source installations require a 
 | Virtual environments | Choose Create venv to make a new environment under the current project. Use the dropdown to switch back. |
 | Packages | Select an interpreter, then list, install, upgrade or remove packages. Use a project environment for local wheels and project dependencies. |
 | Search | Ctrl+Shift+F searches text files and open buffers in the project. Double-click a match. Skips hidden folders, common dependency and build folders, and files over 2 MB. Shows up to 1,000 matches. |
-| Sessions | Reopening restores the last folder, saved tabs, cursor positions, breakpoints, interpreter and panel widths. Save unsaved work before closing. |
+| Sessions | Reopening a project restores saved tabs, cursor positions, breakpoints, interpreter and panel widths. Save unsaved work before closing. |
 | Local chat history | Ctrl+Shift+H or History shows the current chat and up to 25 recent project transcripts, with an option to clear them. History is saved locally on project changes and normal exit. Restored transcripts do not enter new AI prompts automatically. |
 
-## Codex suggestions and autocorrect
+## Suggestions and autocorrect
 
-Enable **Include ChatGPT** and wait for an eligible Codex model. These controls always use ChatGPT, even if an Ollama model is selected for chat. Choose a Codex model in the picker to override the default eligible model. The default **Codex · Manual** mode makes no automatic requests.
+The toolbar starts in **Manual** mode. Select an installed Ollama model for local assistance. With **Auto**, assistance prefers an eligible Codex model when ChatGPT is enabled, otherwise it uses the first available local model.
 
-- Use **Ctrl+Space** at the end of a Python line to see a suggested continuation, or **Ctrl+.** to check the current line for mistakes. **Tab** accepts and **Esc** dismisses. Editing or moving the cursor discards a pending suggestion.
-- Select **Auto suggest** in the top bar to request completions after a typing pause. **Autocorrect** checks the current line when Python reports a syntax error there. Only insertion or deletion of one punctuation mark that makes the file compile can apply automatically. Other changes need confirmation. Use **Ctrl+Z** to undo.
-- Automatic modes require confirmation for the current tab and reset on tab change. Automatic requests wait 1.8 seconds and are limited to one every 30 seconds. Each request sends the line and nearby context, consumes Codex subscription quota and never saves the file. Compiling successfully does not guarantee correct behavior.
+- Press **Ctrl+Space** at the end of a line to request a continuation or **Ctrl+.** to check the current line. **Tab** accepts a proposal and **Esc** dismisses it.
+- Choose **Auto suggest** or **Autocorrect** and confirm the provider for this Python tab. The toolbar shows Local, Codex or Paused. Hover for the model. Re-select a mode to change the approved provider.
+- Automatic modes wait 1.8 seconds after typing. Codex checks are limited to one automatic request per 30 seconds. Nearby code goes to the approved provider. Codex uses subscription quota.
+- Autocorrect checks syntax errors on the current line. It can insert or delete one punctuation character when the file then compiles. Other proposals require confirmation. Press **Ctrl+Z** to undo.
+- Switching back to an approved tab restores its mode. New tabs start in Manual. Disconnecting revokes automatic Codex access. Approval never persists across restarts.
 
 ## Connections
 

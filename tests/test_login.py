@@ -57,7 +57,7 @@ class LoginTests(unittest.TestCase):
             client.limits.return_value={"primary":{"usedPercent":25,"resetsAt":time.time()+500},
                                         "credits":{"hasCredits":False}}
             client.catalog.return_value=["model-a"]
-            w=Window(False)
+            w=Window(False,example=True)
             w.login_btn.click()
             wait()
             self.assertTrue(w.allow.isChecked())

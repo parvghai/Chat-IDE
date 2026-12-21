@@ -5,7 +5,7 @@ from main import *
 sys.stdout.reconfigure(encoding="utf-8")
 
 app = create()
-w = Window()
+w = Window(example=True)
 w.setAttribute(Qt.WA_DontShowOnScreen)
 w.show()
 w.warn = lambda e: print("warning",e)

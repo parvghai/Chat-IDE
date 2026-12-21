@@ -17,7 +17,7 @@ files = {"a.py":"a = 1\n","b.py":"b = 1\n"}
 class TeamTests(unittest.TestCase):
     def test_failed_repairs_leave_editor_unchanged(self):
         from test_correction import FILES, SOURCE
-        w = Window(False)
+        w = Window(False,example=True)
         w.allow.setChecked(True)
         w.cloud = ["codex"]
         editors = {}
@@ -45,7 +45,7 @@ class TeamTests(unittest.TestCase):
         w.close()
 
     def test_role_dialog(self):
-        w = Window(False)
+        w = Window(False,example=True)
         w.locals,w.cloud = ["qwen"],["codex"]
         w.allow.setChecked(True)
         def choose():
@@ -100,7 +100,7 @@ class TeamTests(unittest.TestCase):
             local.assert_not_called()
 
     def test_editor_batch(self):
-        w = Window(False)
+        w = Window(False,example=True)
         w.action.setCurrentText("Team")
         w.locals = ["fake"]
         editors = {}

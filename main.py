@@ -15,7 +15,8 @@ from editor import Editor
 import providers as ai
 from team_ui import TeamWorkflow
 from assistance import Assistance
-from workspace import Workspace
+from workspace import Workspace, DEFAULT_PYTHON
+from start_page import StartPage
 from language import Language
 
 BASE = Path(__file__).resolve().parent
@@ -114,11 +115,11 @@ class Composer(QPlainTextEdit):
 
 
 class Window(QMainWindow, TeamWorkflow, Workspace):
-    def __init__(self, discover=True):
+    def __init__(self, discover=True, *, example=False):
         super().__init__()
-        self.setWindowTitle("Chat-IDE 0.4.1")
+        self.setWindowTitle("Chat-IDE 0.5.0")
         self.resize(1490,890)
-        self.root = BASE/"inventory-app"
+        self.root = Path.home()
         self.init_workspace(discover)
         self.locals, self.cloud, self.history = [], [], []
         self.busy = self.checking = False
@@ -139,7 +140,9 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.proc.finished.connect(self.exited)
         self.proc.errorOccurred.connect(self.process_error)
         self.body = box(False,0,0)
-        self.setCentralWidget(self.body)
+        self.pages = QStackedWidget()
+        self.setCentralWidget(self.pages)
+        self.pages.addWidget(self.body)
         self.parts = QSplitter()
         self.parts.setHandleWidth(1)
         self.left = QStackedWidget()
@@ -174,13 +177,23 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         self.python_label=button("Python",self.environments_dialog,"plain")
         self.statusBar().addPermanentWidget(self.analysis_label)
         self.statusBar().addPermanentWidget(self.python_label)
-        self.statusBar().addPermanentWidget(label("  UTF-8    "))
+        encoding=label("  UTF-8    ")
+        self.statusBar().addPermanentWidget(encoding)
+        self.project_status=[self.position,self.analysis_label,self.python_label,encoding]
         if discover:
             self.analysis=Language(self)
-        self.load_project(self.root)
-        self.restore()
+        self.home = StartPage(self, BASE)
+        self.pages.addWidget(self.home)
+        self.settings_btn = button("⚙   Settings",self.settings,"plain")
+        self.statusBar().addPermanentWidget(self.settings_btn)
+        last = Path(self.last_root)
+        if example:
+            self.enter_project(BASE/"inventory-app")
+        elif self.resume_last and last.is_absolute() and last.is_dir():
+            self.enter_project(last)
+        else:
+            self.show_home()
         if discover:
-            self.restart_analysis()
             self.refresh()
             self.timer = QTimer(self)
             self.timer.timeout.connect(self.refresh)
@@ -190,7 +203,9 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         menu = QMenuBar()
         menu.setSizePolicy(QSizePolicy.Maximum,QSizePolicy.Fixed)
         for title, entries in [
-            ("File",[("New file","Ctrl+N",self.new),("Open file","Ctrl+O",self.open_file),
+            ("File",[("Welcome","Ctrl+Alt+Home",self.show_home),
+                     ("Open example project","",lambda:self.enter_project(BASE/"inventory-app")),
+                     ("New file","Ctrl+N",self.new),("Open file","Ctrl+O",self.open_file),
                      ("Open folder","Ctrl+Shift+O",self.folder),("Save","Ctrl+S",self.save),
                      ("Save as","Ctrl+Shift+S",lambda:self.save(as_new=True)),
                      ("Close tab","Ctrl+W",lambda:self.close_tab(self.tabs.currentIndex()))]),
@@ -199,8 +214,8 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
                     +[("Find","Ctrl+F",self.find),
                       ("Search project","Ctrl+Shift+F",lambda:self.reveal(2)),
                       ("Pyright completions","Ctrl+J",lambda:self.analysis.complete() if self.analysis else None),
-                      ("Codex · Suggest completion","Ctrl+Space",lambda:self.assist.request()),
-                      ("Codex · Correct line","Ctrl+.",lambda:self.assist.request(True))]),
+                      ("Suggest completion","Ctrl+Space",lambda:self.assist.request()),
+                      ("Correct line","Ctrl+.",lambda:self.assist.request(True))]),
             ("View",[("AutoPilot","Ctrl+L",lambda:self.show_left(0)),("Explorer","Ctrl+Shift+E",lambda:self.show_left(1)),
                      ("AI usage","Ctrl+U",lambda:self.toggle(self.right)),("Terminal","Ctrl+"+chr(96),lambda:self.toggle(self.console))]),
             ("Run",[("Run Python","F5",self.run),("Run tests","Ctrl+F5",lambda:self.run(True)),("Stop","Shift+F5",self.proc.kill),
@@ -214,15 +229,16 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
                 a = m.addAction(name)
                 a.setShortcut(key)
                 a.triggered.connect(lambda checked=False,f=fn:f())
-        self.project = button("inventory-app",self.folder,"plain","Open project folder")
+        self.project = button("Open folder",self.folder,"plain","Open project folder")
         self.run_btn = button("▶  Run",self.run,"primary","F5")
-        self.assist_mode = combo("Codex · Manual","Auto suggest","Autocorrect")
+        self.assist_mode = combo("Manual","Auto suggest","Autocorrect")
         self.assist_mode.setMinimumWidth(150)
-        self.assist_mode.setToolTip("Per-tab Codex assistance · Ctrl+Space to suggest · Ctrl+. to correct")
+        self.assist_mode.setToolTip("Per-tab assistance · Ctrl+Space to suggest · Ctrl+. to correct")
+        self.assist_status=label("","dim")
         logo=QLabel()
         logo.setPixmap(self.windowIcon().pixmap(32,32))
         logo.setContentsMargins(10,0,0,0)
-        bar = row(logo,label("Chat-IDE  ","title"),menu,None,self.project,None,self.assist_mode,self.run_btn,
+        bar = row(logo,label("Chat-IDE  ","title"),menu,None,self.project,None,self.assist_status,self.assist_mode,self.run_btn,
                   button("\ue713",self.settings,"icon","Connections and routing"))
         bar.setFixedHeight(47)
         return bar
@@ -392,10 +408,65 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
     def warn(self,text):
         QMessageBox.warning(self,"Chat-IDE",str(text))
 
-    def load_project(self,path):
+    def leave_project(self):
+        if self.busy or self.pending or self.proc.state()!=QProcess.NotRunning:
+            self.warn("Finish the current task before changing projects.")
+            return False
+        self.snapshot()
+        if not self.close_all():
+            return False
+        self.scanner.stop()
+        if self.analysis:
+            self.analysis.shutdown()
+        self.in_project=False
+        self.out.clear()
+        return True
+
+    def show_home(self):
+        if not self.leave_project():
+            return
+        self.pages.setCurrentWidget(self.home)
+        self.home.update_recent()
+        self.home.connections()
+        self.settings_btn.show()
+        for widget in self.project_status:
+            widget.hide()
+
+    def enter_project(self,path,single=None):
+        if not path.is_dir():
+            self.warn("Folder unavailable. Check the path or remove it from Recent Projects.")
+            return False
+        if not self.leave_project():
+            return False
+        self.pages.setCurrentWidget(self.body)
+        self.settings_btn.hide()
+        for widget in self.project_status:
+            widget.show()
+        self.load_project(path,single)
+        if single:
+            self.choose_python(DEFAULT_PYTHON,restart=False)
+            self.environments=[]
+            self.transcripts=[]
+            self.has_chat=False
+            self.welcome()
+            self.open_file(single)
+        else:
+            self.restore()
+        self.restart_analysis()
+        self.left.show()
+        self.left.setCurrentIndex(0 if self.tabs.count() else 1)
+        return True
+
+    def load_project(self,path,single=None):
         self.scanner.stop()
         self.results.clear()
         self.root = path.resolve()
+        self.in_project=True
+        self.standalone=bool(single)
+        if not single:
+            self.last_root=str(self.root)
+        if not single and self.root!=BASE/"inventory-app":
+            self.recent=[self.last_root]+[k for k in self.recent if k!=self.last_root]
         self.project.setText(self.root.name+"   ﹀")
         self.tree.setRootIndex(self.fs.setRootPath(str(self.root)))
         self.log(f"PS  {self.root}>")
@@ -405,14 +476,7 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
             return self.warn("Finish the current task before changing projects.")
         path = QFileDialog.getExistingDirectory(self,"Open folder",str(self.root))
         if path:
-            self.snapshot()
-            if not self.close_all():
-                return
-            self.load_project(Path(path))
-            self.restore()
-            self.restart_analysis()
-            self.left.show()
-            self.left.setCurrentIndex(1)
+            self.enter_project(Path(path))
 
     def new(self):
         if self.pending:
@@ -438,6 +502,8 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
             data = path.read_text(encoding="utf-8")
             if "\0" in data:
                 raise ValueError("Binary file")
+            if not self.in_project:
+                return self.enter_project(path.parent,single=path)
             self.add_file(path,data)
         except Exception as exc:
             self.warn(exc)
@@ -512,6 +578,7 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         return True
 
     def closeEvent(self,ev):
+        self.home.stop_clone()
         if self.login_stop:
             self.login_stop.set()
         self.assist.cancel()
@@ -636,6 +703,7 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         if self.login_stop or self.busy:
             return
         self.login_stop=stop=threading.Event()
+        self.home.connections()
         self.login_btn.setText("Cancel sign-in")
         self.allow.setEnabled(False)
         self.cloud_state.setText("Checking your Codex sign-in…")
@@ -659,14 +727,19 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         cancelled=self.login_stop.is_set()
         self.login_stop=None
         self.allow.setEnabled(True)
+        self.home.connections()
         if error or cancelled:
+            self.assist.waiting=None
+            self.assist.restore_mode()
             self.cloud_state.setText("Sign-in cancelled" if cancelled else error)
+            self.statusBar().showMessage(self.cloud_state.text(),10000)
             self.login_btn.setText("Sign in with ChatGPT")
             return
         self.set_cloud(True)
 
     def set_cloud(self,on):
         self.allow.setChecked(on)
+        self.home.connections()
         self.login_btn.setText("Disconnect" if on else "Sign in with ChatGPT")
         self.login_note.setText("Uses your Codex login. Disconnect keeps the saved login." if on else
                                 "Enables Codex for this session. Prompts and code may be sent to ChatGPT.")
@@ -689,6 +762,7 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
         if self.checking:
             return
         self.checking = True
+        self.home.connections()
         enabled = self.allow.isChecked()
         def probe():
             names,cloud,limits,why,local_error = [],[],{},"",""
@@ -735,6 +809,8 @@ class Window(QMainWindow, TeamWorkflow, Workspace):
             reset = data.get("resetsAt")
             c.setText(datetime.fromtimestamp(reset).strftime("Resets %a at %H:%M") if reset else "")
         self.populate()
+        self.home.connections()
+        self.assist.models_ready()
 
     def welcome(self):
         if self.busy or self.pending:

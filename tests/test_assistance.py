@@ -5,6 +5,7 @@ from unittest.mock import patch
 import time
 import json
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QMessageBox
 from PySide6.QtCore import Qt
 from main import create,Window
 from assistance import safe_fix,parse_line
@@ -14,7 +15,7 @@ app = create()
 
 class AssistanceTests(unittest.TestCase):
     def setUp(self):
-        self.w = Window(False)
+        self.w = Window(False,example=True)
         self.w.show()
         self.w.new()
         self.e = self.w.editor()
@@ -35,7 +36,8 @@ class AssistanceTests(unittest.TestCase):
             return (20,5)
         with patch("providers.chatgpt",fake):
             if auto:
-                self.w.assist_mode.setCurrentIndex(2)
+                with patch.object(QMessageBox,"question",return_value=QMessageBox.Yes):
+                    self.w.assist.choose(2)
                 self.w.assist.idle()
             else:
                 QTest.keyClick(self.e,Qt.Key_Period if fix else Qt.Key_Space,Qt.ControlModifier)

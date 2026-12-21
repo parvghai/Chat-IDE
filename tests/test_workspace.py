@@ -33,7 +33,7 @@ class Workflows(unittest.TestCase):
     def setUp(self):
         self.temp=tempfile.TemporaryDirectory()
         self.root=Path(self.temp.name).resolve()
-        self.w=w=Window(False)
+        self.w=w=Window(False,example=True)
         w.warn=lambda msg:self.fail(str(msg))
         w.close_all()
         w.load_project(self.root)

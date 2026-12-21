@@ -1,5 +1,11 @@
 # Release history
 
+## v0.5.0 · Unreleased
+
+- Added a welcome screen with optional session restore, recent projects, pinning and Git cloning.
+- Added new project and AI-assisted main.py creation with preview before saving.
+- Enabled local Ollama suggestions and Autocorrect. Automatic assistance now remembers each open tab’s choice and shows provider status.
+
 ## [v0.4.1](https://github.com/parvghai/Chat-IDE/releases/tag/v0.4.1)
 
 - Bundled the native Codex client with the Windows installer.
