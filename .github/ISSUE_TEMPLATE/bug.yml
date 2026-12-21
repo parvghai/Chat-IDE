@@ -8,7 +8,7 @@ body:
     attributes:
       label: Environment
       description: Include the Chat-IDE version, Windows version and installation method.
-      placeholder: v0.4.1, Windows 11 x64, installer
+      placeholder: v0.5.0, Windows 11 x64, installer
     validations:
       required: true
   - type: textarea
